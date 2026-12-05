@@ -1508,8 +1508,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
         ${DITHER_GLSL}
         uniform float uNight;
         void main() {
-          // 바뀌는 동안만 디더링으로 번지고, 밤이 되면 완전한 검은색
-          if (uNight <= ditherTh()) discard;
+          if (uNight < 0.5) discard;
           gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
         }`,
     }),
@@ -1548,8 +1547,9 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     }
     // 다크 모드 / 램프
     const u = ditherUniforms;
-    u.uNight.value += (nightTarget - u.uNight.value) * Math.min(1, dt * 3);
-    u.uLampOn.value += (nightTarget - u.uLampOn.value) * Math.min(1, dt * 6);
+    // 전환 애니메이션 없이 바로 바뀐다 (번지는 디더링 없음)
+    u.uNight.value = nightTarget;
+    u.uLampOn.value = nightTarget;
     lampGlobe.getWorldPosition(u.uLampPos.value);
     rays.position.copy(u.uLampPos.value);
     rays.quaternion.copy(camera.quaternion);
