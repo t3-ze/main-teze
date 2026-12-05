@@ -1,5 +1,11 @@
 {
   "title": "radio",
-  "shuffle": false,
-  "tracks": []
+  "shuffle": true,
+  "tracks": [
+    {
+      "title": "Lowlife",
+      "artist": "YUNGBLOOD",
+      "url": "https://youtu.be/bVGvqWO7dvY?si=ffcoAyI0HlKvd82S"
+    }
+  ]
 }
