@@ -136,11 +136,15 @@ img { max-width: 100%; display: block; }
 .card .sub { font: 11px/1.5 var(--mono); color: var(--mute); }
 
 /* 플랫폼 링크 버튼 */
-.platforms { display: grid; gap: 8px; margin-top: 18px; }
+.platforms {
+  /* 1개면 한 줄 전체, 2개면 2칸, 3개 이상이면 3칸씩 (4개부터는 다음 줄) */
+  display: grid; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); gap: 8px; margin-top: 18px;
+}
 .platforms a {
-  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; min-width: 0;
   border: var(--line); padding: 11px 14px; text-decoration: none; font-weight: 600;
 }
+.platforms a > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .platforms a small { font: 11px var(--mono); color: var(--mute); font-weight: 400; }
 .platforms a:hover { background: var(--ink); color: var(--paper); }
 .platforms a:hover small { color: #bbb; }

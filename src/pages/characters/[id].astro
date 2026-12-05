@@ -28,7 +28,7 @@ const albums = (await getAlbums()).filter((a) => mentions(entry.id, a.data.chara
   {d.platforms.length > 0 && (
     <>
       <div class="label">play</div>
-      <div class="platforms">
+      <div class="platforms" style={`--cols:${Math.min(3, d.platforms.length)}`}>
         {d.platforms.map((p) => (
           <a href={p.url} target="_blank" rel="noopener">
             <span>{p.platform} {p.note && <small>· {p.note}</small>}</span>
