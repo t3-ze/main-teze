@@ -726,24 +726,25 @@ function cassetteRadio(screen: RadioScreen) {
   o.add(lcd);
   // 스피커 2개
   for (const s of [-1, 1]) {
-    const sp = cyl(0.23, 0.23, 0.03, 32);
+    // 각 부품의 뒷면이 바로 뒤 면에 딱 붙도록 쌓는다 → 맞닿는 곳에 선이 생긴다
+    const sp = cyl(0.23, 0.23, 0.03, 40);
     sp.rotation.x = Math.PI / 2;
-    sp.position.set(s * 0.56, 0.33, fz + 0.01);
-    const ring = cyl(0.16, 0.16, 0.035, 28);
+    sp.position.set(s * 0.56, 0.33, fz + 0.015);
+    const ring = cyl(0.16, 0.16, 0.02, 36);
     ring.rotation.x = Math.PI / 2;
-    ring.position.set(s * 0.56, 0.33, fz + 0.015);
-    const cone = cyl(0.07, 0.07, 0.04, 20);
+    ring.position.set(s * 0.56, 0.33, fz + 0.04);
+    const cone = cyl(0.07, 0.07, 0.03, 24);
     cone.rotation.x = Math.PI / 2;
-    cone.position.set(s * 0.56, 0.33, fz + 0.03);
+    cone.position.set(s * 0.56, 0.33, fz + 0.065);
     cone.userData.pulse = true;
     o.add(sp, ring, cone);
   }
   // 카세트 창
-  o.add(box(0.44, 0.26, 0.03, 0, 0.34, fz + 0.01));
+  o.add(box(0.44, 0.26, 0.03, 0, 0.34, fz + 0.015));
   for (const s of [-1, 1]) {
     const reel = cyl(0.045, 0.045, 0.02, 12);
     reel.rotation.x = Math.PI / 2;
-    reel.position.set(s * 0.1, 0.35, fz + 0.03);
+    reel.position.set(s * 0.1, 0.35, fz + 0.04);
     reel.userData.spin = true;
     o.add(reel);
   }
@@ -1497,7 +1498,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     // 음악 재생 중: 스피커가 둥둥
     pulses.forEach((p, i) => {
       const k = playing ? 1 + 0.35 * Math.max(0, Math.sin(time * 9 + i * 1.7)) : 1;
-      p.scale.set(k, 1 + (k - 1) * 2, k);
+      p.scale.set(k, 1, k); // 두께는 그대로 (뒤 링에 붙어 있게)
     });
     controls.update();
     renderer.render(scene, camera);
