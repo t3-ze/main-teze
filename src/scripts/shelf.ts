@@ -680,7 +680,9 @@ function cat() {
   const open = new THREE.Group();
   open.name = 'catEyesOpen';
   for (const z of [-0.11, 0.11]) {
-    closed.add(tube([V(-0.43, 0.06, z - 0.065), V(-0.462, 0.025, z), V(-0.43, 0.06, z + 0.065)], 0.012, { cast: false }));
+    // 감은 눈은 테두리 없는 가는 흰 선 (∪ 모양)
+    const lid = new THREE.CatmullRomCurve3([V(-0.425, 0.055, z - 0.06), V(-0.455, 0.03, z), V(-0.425, 0.055, z + 0.06)]);
+    closed.add(part(new THREE.TubeGeometry(lid, 16, 0.0075, 6, false), { edges: false, cast: false }));
     const white = cyl(0.095, 0.095, 0.02, 24, { cast: false });
     white.rotation.z = Math.PI / 2;
     white.scale.set(1, 1, 0.85);
