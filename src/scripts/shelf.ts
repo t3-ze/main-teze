@@ -12,7 +12,7 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 
 export type RadioKey = 'radio-prev' | 'radio-play' | 'radio-next' | 'radio-exit' | 'radio-vol';
-export type ItemKey = 'about' | 'characters' | 'posts' | 'gallery' | 'search' | 'guestbook' | 'bgm' | 'lamp' | 'frame' | `book-${number}` | RadioKey;
+export type ItemKey = 'about' | 'characters' | 'posts' | 'gallery' | 'search' | 'guestbook' | 'bgm' | 'lamp' | 'cat' | 'frame' | `book-${number}` | RadioKey;
 export type BoardKey = 'about' | 'characters' | 'posts' | 'gallery' | 'search' | 'guestbook';
 export interface ItemInfo {
   label: string;
@@ -639,6 +639,58 @@ function mug() {
   // 김
   const steam = tube([V(0, 0.7, 0), V(0.06, 0.85, 0), V(-0.04, 1.0, 0), V(0.03, 1.15, 0)], 0.008, { cast: false });
   o.add(body, handle, steam);
+  return o;
+}
+
+/** 웅크려 자는 고양이 — 머리(catHead)·꼬리(catTail)·눈(catEyesOpen/Closed)은 반응용으로 이름을 붙여 둠 */
+function cat() {
+  const o = new THREE.Group();
+  const body = sphere(0.4);
+  body.name = 'catBody';
+  body.scale.set(1.25, 0.62, 0.95);
+  body.position.set(0, 0.25, 0);
+  // 앞발 두 개 (머리 아래로 살짝 나옴)
+  const pawL = capsule(0.07, 0.14);
+  pawL.rotation.z = Math.PI / 2;
+  pawL.position.set(-0.42, 0.07, 0.2);
+  const pawR = pawL.clone(true);
+  pawR.position.z = 0.04;
+  // 머리: 목을 축으로 들어 올릴 수 있게 그룹
+  const headG = new THREE.Group();
+  headG.name = 'catHead';
+  headG.position.set(-0.3, 0.28, 0.1);
+  const head = sphere(0.22);
+  head.scale.set(1, 0.88, 0.95);
+  head.position.set(-0.16, 0.02, 0.04);
+  const ear = (z: number) => {
+    const e = cyl(0, 0.085, 0.15, 12);
+    e.position.set(-0.13, 0.22, 0.04 + z);
+    e.rotation.x = z * 1.6;
+    return e;
+  };
+  const nose = sphere(0.022, { ink: true });
+  nose.position.set(-0.37, 0.0, 0.05);
+  // 눈: 감은 눈(곡선) / 뜬 눈(점)
+  const closed = new THREE.Group();
+  closed.name = 'catEyesClosed';
+  const open = new THREE.Group();
+  open.name = 'catEyesOpen';
+  for (const z of [-0.07, 0.15]) {
+    closed.add(tube([V(-0.33, 0.07, z - 0.04), V(-0.355, 0.05, z), V(-0.33, 0.07, z + 0.04)], 0.008, { cast: false }));
+    const eye = sphere(0.03, { ink: true });
+    eye.position.set(-0.34, 0.07, z);
+    open.add(eye);
+  }
+  open.visible = false;
+  headG.add(head, ear(-0.1), ear(0.14), nose, closed, open);
+  // 꼬리: 엉덩이에서 몸을 감싸 앞쪽으로 (밑동을 축으로 흔듦)
+  const tailG = new THREE.Group();
+  tailG.name = 'catTail';
+  tailG.position.set(0.46, 0.12, -0.12);
+  tailG.add(
+    tube([V(0, 0, 0), V(0.1, -0.02, 0.22), V(-0.05, -0.04, 0.42), V(-0.35, -0.05, 0.48), V(-0.6, -0.04, 0.4)], 0.055),
+  );
+  o.add(body, pawL, pawR, headG, tailG);
   return o;
 }
 
@@ -1354,14 +1406,16 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   // 2단
   addItem(at(openBook(), xL + 1.35, top(1), 0.25, 0.12), 'posts');
   addItem(at(candle(), xL + 2.25, top(1), -0.7));
-  addItem(at(chargerAndPhone(), 0.2, top(1), -0.1, -0.35));
-  const mag = addItem(at(magnifier(), -0.75, top(1), 0.35, 0.75), 'search');
-  mag.scale.setScalar(1.25);
-  mag.userData.closeEl = 0.85;
+  addItem(at(mailbox(), 0.35, top(1), 0.25, -0.45), 'guestbook').scale.setScalar(1.2);
   addItem(at(bikeModel(), 2.45, top(1), 0.1, -0.3));
 
   // 3단
   const bearObj = addItem(at(bear(), xL + 1.15, top(2), 0.1, 0.35), 'about');
+  // 곰 옆: 돋보기 · 충전기
+  const mag = addItem(at(magnifier(), -1.35, top(2), 0.35, 0.75), 'search');
+  mag.scale.setScalar(1.25);
+  mag.userData.closeEl = 0.85;
+  addItem(at(chargerAndPhone(), -0.2, top(2), -0.1, -0.35));
   addItem(at(figures(), 1.7, top(2), 0.2, -0.1), 'characters');
   addItem(at(standingBooks(5, 11, 'left'), 2.9, top(2), -0.4));
   // 매달린 박스의 바닥(보조 선반) 위
@@ -1372,7 +1426,8 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   const lampObj = addItem(at(snowGlobe(), xL + 1.1, top(3), -0.1), 'lamp');
   lampObj.scale.setScalar(GLOBE_SCALE);
   addItem(at(vasePlant(), 2.6, top(3), 0.1));
-  addItem(at(mailbox(), -1.4, top(3), 0.35, -0.45), 'guestbook').scale.setScalar(1.5);
+  const catObj = addItem(at(cat(), -1.3, top(3), 0.3, -0.35), 'cat');
+  catObj.scale.setScalar(1.15);
   const radioScreen = createRadioScreen();
   const radio = addItem(at(cassetteRadio(radioScreen), 0.55, top(3), 0.2, 0.05), 'bgm');
   // 라디오 버튼들도 클릭 대상으로 등록 (라디오보다 뒤에 둬야 반전 표시가 덮어써짐)
@@ -1669,6 +1724,10 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
       toggleTheme();
       return;
     }
+    if (keyOf(obj) === 'cat') {
+      catReact();
+      return;
+    }
     if (keyOf(obj) === 'about') bearReact();
     if (keyOf(obj).startsWith('radio-')) {
       // 버튼 누르는 모션
@@ -1772,6 +1831,69 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     const size = 0.26 + Math.random() * 0.08;
     notes.push({ s: sp, t: 0, vx: noteSide * (0.15 + Math.random() * 0.2), ph: Math.random() * 6, size });
     sp.userData.aspect = tex.aspect;
+  };
+
+  // 고양이: 평소엔 새근새근 자면서 Z가 퐁퐁, 누르면 고개 들고 눈 뜨고 꼬리 살랑
+  const catHead = catObj.getObjectByName('catHead')!;
+  const catTail = catObj.getObjectByName('catTail')!;
+  const catBody = catObj.getObjectByName('catBody')!;
+  const catEyesOpen = catObj.getObjectByName('catEyesOpen')!;
+  const catEyesClosed = catObj.getObjectByName('catEyesClosed')!;
+  const zTex = outlinedPixelTex(['#####', '...#.', '..#..', '.#...', '#####']);
+  const zs: { s: THREE.Sprite; t: number; ph: number }[] = [];
+  let zTimer = 1;
+  let catT: number | null = null; // 깨어 있는 시간 (null = 자는 중)
+  let catClock = 0;
+  const CAT_AWAKE = 3.2;
+  const catHeadPos = () => world.worldToLocal(catHead.getWorldPosition(new THREE.Vector3()));
+  const catReact = () => {
+    if (catT !== null) return;
+    catT = 0;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTex, transparent: true, depthTest: false }));
+    sp.renderOrder = 20;
+    sp.position.copy(catHeadPos()).add(new THREE.Vector3(0, 0.5, 0.1));
+    sp.scale.setScalar(0.001);
+    world.add(sp);
+    hearts.push({ s: sp, t: -0.35, vx: 0.05 });
+  };
+  const updateCat = (dt: number) => {
+    catClock += dt;
+    let lift = 0;
+    if (catT !== null) {
+      catT += dt;
+      lift = Math.min(1, catT * 4) * Math.min(1, Math.max(0, (CAT_AWAKE - catT) * 2));
+      if (catT > CAT_AWAKE) catT = null;
+    }
+    catHead.rotation.z = -0.5 * lift;
+    catTail.rotation.y = lift * Math.sin(catClock * 11) * 0.35 + Math.sin(catClock * 0.9) * 0.04;
+    catEyesOpen.visible = lift > 0.5;
+    catEyesClosed.visible = !catEyesOpen.visible;
+    catBody.scale.y = 0.62 * (1 + (1 - lift) * 0.035 * Math.sin(catClock * 2.2));
+    // Z
+    zTimer -= dt;
+    if (catT === null && zTimer <= 0) {
+      zTimer = 1.6;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex.t, transparent: true, depthTest: false }));
+      sp.renderOrder = 20;
+      sp.position.copy(catHeadPos()).add(new THREE.Vector3(0, 0.3, 0));
+      sp.scale.setScalar(0.001);
+      world.add(sp);
+      zs.push({ s: sp, t: 0, ph: Math.random() * 6 });
+    }
+    for (let i = zs.length - 1; i >= 0; i--) {
+      const z = zs[i];
+      z.t += dt;
+      const k = z.t / 2.4;
+      z.s.position.y += dt * 0.32;
+      z.s.position.x += Math.sin(z.t * 2.5 + z.ph) * dt * 0.12;
+      z.s.scale.setScalar(0.1 + k * 0.14);
+      (z.s.material as THREE.SpriteMaterial).opacity = Math.min(1, z.t * 4) * (1 - k);
+      if (k >= 1 || catT !== null) {
+        world.remove(z.s);
+        z.s.material.dispose();
+        zs.splice(i, 1);
+      }
+    }
   };
 
   // 스노우볼 안의 계절 입자: 겨울 눈 · 봄 꽃잎 · 여름 물방울 · 가을 낙엽
@@ -1926,6 +2048,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   scene.add(backdrop);
 
   const updateExtras = (dt: number) => {
+    updateCat(dt);
     // 곰 고개
     bearTilt += ((hovered === bearObj ? 0.14 : 0) - bearTilt) * Math.min(1, dt * 8);
     let wiggle = 0;
