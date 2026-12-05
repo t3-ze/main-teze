@@ -9,4 +9,5 @@ links:
   - label: 유니챗
     url: https://www.univers.chat/creator/89b8a5e7-c51a-4a57-9cd1-5b4976d01332
 ---
-제작한 캐릭터 프로필 &amp; 에셋 백업 및 비하인드 업로드.
+제작한 캐릭터 프로필 & 에셋 백업 및 비하인드 업로드.
+모든 작업물은 AI를 사용해 제작합니다. 
