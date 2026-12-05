@@ -1,5 +1,5 @@
 ---
-title: teze
+title: TEZE
 subtitle: AI 채팅 캐릭터를 제작합니다.
 links:
   - label: 케이브덕
