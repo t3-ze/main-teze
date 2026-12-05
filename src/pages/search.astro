@@ -1,10 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
-import { getPosts, getCharacters, linkedCharacters } from '../lib/data';
+import { getPosts, getCharacters, getAlbums, linkedCharacters } from '../lib/data';
 import { url, fmtDate } from '../lib/url';
 
 const posts = await getPosts();
 const chars = await getCharacters();
+const albums = await getAlbums();
 
 /** 마크다운 → 검색용 평문 */
 const plain = (md = '') =>
@@ -17,43 +18,79 @@ const plain = (md = '') =>
     .replace(/\s+/g, ' ')
     .trim();
 
-const index = posts.map((p) => ({
-  title: p.data.title,
-  date: fmtDate(p.data.date),
-  href: url(`/posts/${p.id}`),
-  tags: p.data.tags ?? [],
-  chars: linkedCharacters(p.data.characters, chars).map((c) => c.data.name),
-  body: plain(p.body),
-}));
+// 사이트에 올린 글 전부 (캐릭터 · 포스트 · 갤러리)
+const index = [
+  ...chars.map((c) => ({
+    kind: 'character',
+    title: c.data.name,
+    date: fmtDate(c.data.date),
+    href: url(`/characters/${c.id}`),
+    tags: c.data.tags ?? [],
+    chars: [] as string[],
+    body: plain([c.data.summary, ...c.data.platforms.map((p) => `${p.platform} ${p.note}`), c.body].join(' ')),
+  })),
+  ...posts.map((p) => ({
+    kind: 'post',
+    title: p.data.title,
+    date: fmtDate(p.data.date),
+    href: url(`/posts/${p.id}`),
+    tags: p.data.tags ?? [],
+    chars: linkedCharacters(p.data.characters, chars).map((c) => c.data.name),
+    body: plain(p.body),
+  })),
+  ...albums.map((a) => ({
+    kind: 'gallery',
+    title: a.data.title,
+    date: fmtDate(a.data.date),
+    href: url(`/gallery/${a.id}`),
+    tags: [] as string[],
+    chars: linkedCharacters(a.data.characters, chars).map((c) => c.data.name),
+    body: plain([a.data.description, ...a.data.images.map((i) => i.caption), a.body].join(' ')),
+  })),
+];
 const tags = [...new Set(index.flatMap((p) => p.tags))].slice(0, 24);
+const kinds = [
+  { key: '', label: '전체', n: index.length },
+  { key: 'character', label: '캐릭터', n: chars.length },
+  { key: 'post', label: '포스트', n: posts.length },
+  { key: 'gallery', label: '갤러리', n: albums.length },
+];
 ---
-<Base title="포스트 검색" board="search">
-  <h1 class="h1">포스트 검색</h1>
-  <div class="meta">{posts.length} posts</div>
+<Base title="검색" board="search">
+  <h1 class="h1">검색</h1>
+  <div class="meta">{chars.length} characters · {posts.length} posts · {albums.length} folders</div>
 
   <div class="search" data-search>
     <input
       class="search-input"
       type="search"
-      placeholder="제목, 태그, 캐릭터, 본문에서 찾기"
-      aria-label="포스트 검색"
+      placeholder="캐릭터, 포스트, 갤러리에서 찾기"
+      aria-label="검색"
       autocomplete="off"
       spellcheck="false"
     />
+    <div class="search-kinds" role="tablist">
+      {kinds.map((k, i) => (
+        <button type="button" role="tab" data-kind={k.key} aria-selected={i === 0 ? 'true' : 'false'}>
+          {k.label} <small>{k.n}</small>
+        </button>
+      ))}
+    </div>
     {tags.length > 0 && (
       <div class="tags search-tags">
         {tags.map((t) => <button type="button" class="tag" data-q={t}>#{t}</button>)}
       </div>
     )}
-    <div class="label" data-count>all · {posts.length}</div>
+    <div class="label" data-count>all · {index.length}</div>
     <ul class="rows" data-results></ul>
-    <p class="empty" data-empty hidden>찾는 포스트가 없어요.</p>
+    <p class="empty" data-empty hidden>찾는 글이 없어요.</p>
     <script type="application/json" data-index set:html={JSON.stringify(index)}></script>
   </div>
 </Base>
 
 <script>
-  interface Item { title: string; date: string; href: string; tags: string[]; chars: string[]; body: string }
+  interface Item { kind: string; title: string; date: string; href: string; tags: string[]; chars: string[]; body: string }
+  const KIND_LABEL: Record<string, string> = { character: '캐릭터', post: '포스트', gallery: '갤러리' };
 
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   /** 찾은 낱말을 <mark>로 감싼다 */
@@ -84,11 +121,15 @@ const tags = [...new Set(index.flatMap((p) => p.tags))].slice(0, 24);
     const list = root.querySelector<HTMLElement>('[data-results]')!;
     const count = root.querySelector<HTMLElement>('[data-count]')!;
     const empty = root.querySelector<HTMLElement>('[data-empty]')!;
+    const kindBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-kind]')];
+    let kind = new URL(location.href).searchParams.get('type') ?? '';
 
     const render = () => {
       const q = input.value.trim().toLowerCase();
       const words = q.split(/\s+/).filter(Boolean);
+      kindBtns.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.kind === kind)));
       const hits = items.filter((it) => {
+        if (kind && it.kind !== kind) return false;
         const hay = [it.title, it.tags.join(' '), it.chars.join(' '), it.body].join(' ').toLowerCase();
         return words.every((w) => hay.includes(w));
       });
@@ -99,7 +140,7 @@ const tags = [...new Set(index.flatMap((p) => p.tags))].slice(0, 24);
           const sub = [it.chars.map((c) => '@' + c).join(' '), it.tags.map((t) => '#' + t).join(' ')].filter(Boolean).join('  ');
           const snip = words.length ? snippet(it.body, words) : '';
           return `<li><a href="${it.href}">
-            <span class="meta">${esc(it.date)}</span>
+            <span class="meta"><span class="kind">${KIND_LABEL[it.kind] ?? ''}</span>${esc(it.date)}</span>
             <span class="t"><b>${mark(it.title, words)}</b>${sub ? `<span>${mark(sub, words)}</span>` : ''}${
               snip ? `<span class="snip">${mark(snip, words)}</span>` : ''
             }</span>
@@ -111,11 +152,19 @@ const tags = [...new Set(index.flatMap((p) => p.tags))].slice(0, 24);
       const u = new URL(location.href);
       if (q) u.searchParams.set('q', input.value.trim());
       else u.searchParams.delete('q');
+      if (kind) u.searchParams.set('type', kind);
+      else u.searchParams.delete('type');
       history.replaceState(history.state, '', u);
     };
 
     input.value = new URL(location.href).searchParams.get('q') ?? '';
     input.addEventListener('input', render);
+    kindBtns.forEach((b) =>
+      b.addEventListener('click', () => {
+        kind = b.dataset.kind ?? '';
+        render();
+      }),
+    );
     root.querySelectorAll<HTMLButtonElement>('[data-q]').forEach((b) =>
       b.addEventListener('click', () => {
         input.value = b.dataset.q!;

@@ -205,6 +205,16 @@ a, button, label, summary, [role="button"], .photos img { cursor: var(--cur-paw)
 .search-input:focus { box-shadow: 3px 3px 0 var(--ink); }
 .search-input::placeholder { color: var(--mute); }
 .search-tags { margin-top: 10px; }
+.search-kinds { display: flex; gap: 0; margin-top: 10px; border: var(--line); }
+.search-kinds button {
+  flex: 1; padding: 7px 4px; font: 12px/1 var(--sans); background: var(--paper); color: var(--ink);
+  border: 0; border-left: var(--line); cursor: var(--cur-paw);
+}
+.search-kinds button:first-child { border-left: 0; }
+.search-kinds button small { font: 10px/1 var(--mono); color: var(--mute); margin-left: 2px; }
+.search-kinds button[aria-selected='true'] { background: var(--ink); color: var(--paper); }
+.search-kinds button[aria-selected='true'] small { color: #bbb; }
+.rows .meta .kind { display: block; font-size: 10px; letter-spacing: .04em; color: var(--ink); }
 button.tag { background: var(--paper); color: var(--ink); cursor: var(--cur-paw); }
 button.tag:hover { background: var(--ink); color: var(--paper); }
 .rows .t .snip { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
