@@ -58,17 +58,19 @@ const albums = (await getAlbums()).filter((a) => mentions(entry.id, a.data.chara
   <div class="label">about</div>
   <div class="prose"><Content /></div>
 
-  <div class="label">posts · {posts.length}</div>
-  {posts.length === 0 ? <p class="empty">연결된 포스트가 없어요.</p> : (
-    <ul class="rows">
-      {posts.map((p) => (
-        <li><a href={url(`/posts/${p.id}`)}>
-          <span class="meta">{fmtDate(p.data.date)}</span>
-          <span class="t"><b>{p.data.title}</b></span>
-          <span class="arrow">→</span>
-        </a></li>
-      ))}
-    </ul>
+  {posts.length > 0 && (
+    <>
+      <div class="label">posts · {posts.length}</div>
+      <ul class="rows">
+        {posts.map((p) => (
+          <li><a href={url(`/posts/${p.id}`)}>
+            <span class="meta">{fmtDate(p.data.date)}</span>
+            <span class="t"><b>{p.data.title}</b></span>
+            <span class="arrow">→</span>
+          </a></li>
+        ))}
+      </ul>
+    </>
   )}
 
   {albums.length > 0 && (
