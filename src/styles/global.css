@@ -81,7 +81,6 @@ img { max-width: 100%; display: block; }
 /* 창 이동/크기 조절 */
 .panel-bar { cursor: grab; user-select: none; touch-action: none; }
 .dragging .panel-bar { cursor: grabbing; }
-.dragging { animation: none !important; }
 .win-dragging, .win-dragging * { user-select: none !important; }
 .win-dragging #stage { pointer-events: none; }
 .win-grip {
