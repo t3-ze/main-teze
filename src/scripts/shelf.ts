@@ -145,6 +145,7 @@ function makeHullMaterial(color: number) {
   });
 }
 const hullBlack = makeHullMaterial(0x000000);
+const hullWhite = makeHullMaterial(0xffffff);
 
 /* ------------------------------------------------------------------ */
 /* 파츠 빌더                                                             */
@@ -178,6 +179,7 @@ function part(geo: THREE.BufferGeometry, o: PartOpts = {}): THREE.Mesh {
   if (outline) {
     const hull = new THREE.Mesh(geo, hullBlack);
     hull.raycast = noRaycast;
+    hull.userData.isHull = true;
     mesh.add(hull);
   }
   return mesh;
@@ -359,14 +361,26 @@ function bear() {
   legL.rotation.x = Math.PI / 2;
   const legR = legL.clone(true);
   legR.position.x = 0.22;
-  // 리본
-  const bowL = cyl(0.0, 0.1, 0.16, 12);
-  bowL.rotation.z = Math.PI / 2;
-  bowL.position.set(-0.08, 0.82, 0.3);
-  const bowR = cyl(0.1, 0.0, 0.16, 12);
-  bowR.rotation.z = Math.PI / 2;
-  bowR.position.set(0.08, 0.82, 0.3);
-  o.add(body, belly, head, earL, earR, snout, nose, eyeL, eyeR, armL, armR, legL, legR, bowL, bowR);
+  // 목 리본: 양쪽 고리 + 가운데 매듭 + 아래로 늘어진 꼬리 두 개
+  const bow = new THREE.Group();
+  bow.position.set(0, 0.82, 0.31);
+  bow.rotation.x = -0.25; // 몸 곡면을 따라 살짝 위를 보게
+  for (const s of [-1, 1]) {
+    const wing = sphere(0.1);
+    wing.scale.set(1.35, 0.85, 0.4);
+    wing.position.set(s * 0.13, 0.015, 0);
+    wing.rotation.z = s * 0.28;
+    const tail = capsule(0.032, 0.13);
+    tail.scale.z = 0.45;
+    tail.position.set(s * 0.055, -0.11, -0.005);
+    tail.rotation.z = s * 0.38;
+    bow.add(wing, tail);
+  }
+  const knot = sphere(0.055);
+  knot.scale.set(1, 1.05, 0.7);
+  knot.position.z = 0.025;
+  bow.add(knot);
+  o.add(body, belly, head, earL, earR, snout, nose, eyeL, eyeR, armL, armR, legL, legR, bow);
   return o;
 }
 
@@ -511,8 +525,8 @@ function standingBooks(n: number, seed = 1) {
     x += t + 0.01;
   }
   // 기울어진 한 권
-  const lean = box(0.16, 1.2, 0.8, 0, 0, 0);
-  lean.geometry.translate(0.08, 0.6, 0);
+  // 선(edges)을 만들기 전에 지오메트리를 옮겨야 선이 책과 같이 움직인다
+  const lean = part(new THREE.BoxGeometry(0.16, 1.2, 0.8).translate(0.08, 0.6, 0));
   lean.position.set(x + 0.02, 0, 0);
   lean.rotation.z = -0.32;
   o.add(lean);
@@ -1093,6 +1107,9 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
         (c as THREE.Mesh).material = c.userData.ink ? (on ? fillWhite : fillInk) : on ? fillBlack : fillShade;
       } else if (c.userData.isLine) {
         (c as LineSegments2).material = on ? lineWhite : lineBlack;
+      } else if (c.userData.isHull) {
+        // 곡면 외곽선도 흰색으로 → 검은 면 위에 흰 선
+        (c as THREE.Mesh).material = on ? hullWhite : hullBlack;
       }
     });
   };
