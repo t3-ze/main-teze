@@ -56,7 +56,7 @@ const LAMP_GLSL = /* glsl */ `
   uniform float uNight;
   uniform float uLampOn;
   uniform vec3 uLampPos;
-  float lampLit(vec3 w) { return uLampOn * (1.0 - smoothstep(0.8, 7.0, distance(w, uLampPos))); }
+  float lampLit(vec3 w) { return uLampOn * (1.0 - smoothstep(1.4, 6.4, distance(w, uLampPos))); }
 `;
 function makeShadeMaterial(opts: { ao: number; strength: number }) {
   return new THREE.ShaderMaterial({
@@ -90,13 +90,15 @@ function makeShadeMaterial(opts: { ao: number; strength: number }) {
         vec3 n = normalize(vN);
         if (!gl_FrontFacing) n = -n;
         float ndl = dot(n, uLight);
-        // 빛을 정면으로 받으면 0, 등지면 uStrength
-        float d = smoothstep(0.45, -0.55, ndl) * uStrength;
+        // 빛을 정면으로 받으면 0, 등지면 uStrength (전환 구간을 좁혀 경계를 또렷하게)
+        float shade = smoothstep(0.35, -0.45, ndl);
+        float d = shade * uStrength;
         // 선반 안쪽 깊숙한 곳(뒤쪽)은 살짝 어둡게
-        d += uAO * smoothstep(0.6, -1.6, vW.z) * 0.22 * step(vW.y, 10.4);
-        // 램프 불빛은 그림자를 옅게, 밤에는 불빛 밖이 어둡게
+        d += uAO * smoothstep(0.38, -1.38, vW.z) * 0.22 * step(vW.y, 10.4);
+        // 램프 불빛은 그림자를 옅게. 밤에는 불빛 밖이 어두운데,
+        // 전체를 고르게 칠하지 않고 그늘진 면 위주로 (밝은 면은 조금만)
         float lit = lampLit(vW);
-        d = d * (1.0 - 0.6 * lit) + uNight * 0.27 * (1.0 - lit);
+        d = d * (1.0 - 0.6 * lit) + uNight * (0.1 + 0.3 * shade) * (1.0 - lit);
         if (d > ditherTh()) gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
         else gl_FragColor = vec4(1.0);
       }`,
