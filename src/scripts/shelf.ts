@@ -12,7 +12,7 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 
 export type RadioKey = 'radio-prev' | 'radio-play' | 'radio-next' | 'radio-exit' | 'radio-vol';
-export type ItemKey = 'about' | 'characters' | 'posts' | 'gallery' | 'search' | 'bgm' | 'lamp' | RadioKey;
+export type ItemKey = 'about' | 'characters' | 'posts' | 'gallery' | 'search' | 'bgm' | 'lamp' | 'frame' | `book-${number}` | RadioKey;
 export type BoardKey = 'about' | 'characters' | 'posts' | 'gallery' | 'search';
 export interface ItemInfo {
   label: string;
@@ -21,6 +21,10 @@ export interface ItemInfo {
 export interface ShelfOptions {
   items: Record<ItemKey, ItemInfo>;
   onSelect: (key: ItemKey) => void;
+  /** 아래 칸 책등에 쓸 최신 포스트 제목 (왼쪽부터) */
+  books?: string[];
+  /** 액자에 걸 오늘의 캐릭터 썸네일 주소 */
+  frame?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -535,20 +539,31 @@ function openBook() {
 
 /* ---- 장식 (클릭 안 됨) ---- */
 
-function standingBooks(n: number, seed = 1, leanSide: 'left' | 'right' = 'right') {
+function standingBooks(n: number, seed = 1, leanSide: 'left' | 'right' = 'right', titles: string[] = []) {
   const o = new THREE.Group();
   let x = 0;
   let r = seed;
   const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
   const heights: number[] = [];
   for (let i = 0; i < n; i++) {
-    const t = 0.12 + rnd() * 0.14;
+    const title = titles[i];
+    let t = 0.12 + rnd() * 0.14;
+    if (title) t = Math.max(t, 0.24); // 제목이 들어가게 조금 두껍게
     const h = 1.0 + rnd() * 0.45;
     const d = 0.7 + rnd() * 0.2;
-    const b = box(t, h, d, x + t / 2, h / 2, 0);
-    o.add(b);
+    // 한 권씩 묶어 둬야 따로 들어 올리고 반전할 수 있다
+    const g = new THREE.Group();
+    g.position.x = x;
+    g.add(box(t, h, d, t / 2, h / 2, 0));
     // 책등 띠
-    o.add(box(t + 0.002, 0.04, 0.005, x + t / 2, h * 0.82, d / 2 + 0.003, { cast: false }));
+    g.add(box(t + 0.002, 0.04, 0.005, t / 2, h * 0.82, d / 2 + 0.003, { cast: false }));
+    if (title) {
+      const label = spineLabel(title, t * 0.8, h * 0.72);
+      label.position.set(t / 2, h * 0.42, d / 2 + 0.004);
+      g.add(label);
+      g.userData.board = `book-${i}`;
+    }
+    o.add(g);
     heights.push(h);
     x += t + 0.01;
   }
@@ -979,17 +994,138 @@ function vasePlant() {
   return o;
 }
 
-function pictureFrame() {
+/** 사이트 제목 글꼴 (CSS 변수에서) */
+function headingFont() {
+  const css = getComputedStyle(document.documentElement);
+  let fam = css.getPropertyValue('--heading').trim();
+  if (!fam || fam.startsWith('var(')) fam = css.getPropertyValue('--sans').trim();
+  return fam || 'sans-serif';
+}
+
+/** 책등 글씨: 위에서 아래로 읽는 세로 제목. 흰 글자 텍스처에 재질 색(검정/흰색)을 곱해 쓴다 */
+function spineLabel(title: string, w: number, h: number) {
+  const PPU = 240; // 3D 1단위당 픽셀
+  const cw = Math.max(24, Math.round(w * PPU));
+  const ch = Math.round(h * PPU);
+  const canvas = document.createElement('canvas');
+  canvas.width = cw;
+  canvas.height = ch;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  const draw = () => {
+    const size = Math.floor(cw * 0.52);
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.save();
+    ctx.translate(cw / 2, 0);
+    ctx.rotate(Math.PI / 2);
+    ctx.font = `${size}px ${headingFont()}`;
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff';
+    const max = ch - size * 0.5;
+    let t = title;
+    if (ctx.measureText(t).width > max) {
+      while (t.length > 1 && ctx.measureText(t + '…').width > max) t = t.slice(0, -1);
+      t += '…';
+    }
+    ctx.fillText(t, size * 0.25, 1);
+    ctx.restore();
+    // 1비트 (안티앨리어싱 제거 → 도트 글자)
+    const img = ctx.getImageData(0, 0, cw, ch);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      d[i] = d[i + 1] = d[i + 2] = 255;
+      d[i + 3] = d[i + 3] > 110 ? 255 : 0;
+    }
+    ctx.putImageData(img, 0, 0);
+    tex.needsUpdate = true;
+  };
+  draw();
+  document.fonts?.ready.then(draw); // 웹폰트가 늦게 오면 다시 그림
+  const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0x000000, transparent: true, alphaTest: 0.5 });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  m.raycast = noRaycast;
+  m.userData.isLabel = true;
+  return m;
+}
+
+/** 사진 → 흑백 1비트 도트 (Atkinson 디더링, 선반 그림체에 맞춤) */
+function ditherPicture(img: HTMLImageElement, cw: number, ch: number) {
+  const c = document.createElement('canvas');
+  c.width = cw;
+  c.height = ch;
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  // 꽉 차게 자르기 (세로 그림은 얼굴이 있는 위쪽 위주)
+  const s = Math.max(cw / img.naturalWidth, ch / img.naturalHeight);
+  const dw = img.naturalWidth * s;
+  const dh = img.naturalHeight * s;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, cw, ch);
+  ctx.drawImage(img, (cw - dw) / 2, (ch - dh) * 0.2, dw, dh);
+  const data = ctx.getImageData(0, 0, cw, ch);
+  const d = data.data;
+  const n = cw * ch;
+  const g = new Float32Array(n);
+  for (let i = 0; i < n; i++) g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+  // 명암 늘리기 (아래위 3%를 잘라 꽉 차게)
+  const sorted = Float32Array.from(g).sort();
+  const lo = sorted[Math.floor(n * 0.03)];
+  const hi = sorted[Math.floor(n * 0.97)];
+  const k = 255 / Math.max(1, hi - lo);
+  for (let i = 0; i < n; i++) g[i] = Math.min(255, Math.max(0, (g[i] - lo) * k));
+  const push = (x: number, y: number, e: number) => {
+    if (x >= 0 && x < cw && y < ch) g[y * cw + x] += e;
+  };
+  for (let y = 0; y < ch; y++)
+    for (let x = 0; x < cw; x++) {
+      const i = y * cw + x;
+      const v = g[i] < 128 ? 0 : 255;
+      const e = (g[i] - v) / 8;
+      push(x + 1, y, e); push(x + 2, y, e); push(x - 1, y + 1, e);
+      push(x, y + 1, e); push(x + 1, y + 1, e); push(x, y + 2, e);
+      d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v;
+      d[i * 4 + 3] = 255;
+    }
+  ctx.putImageData(data, 0, 0);
+  return c;
+}
+
+function pictureFrame(src?: string) {
   const o = new THREE.Group();
   const f = roundedFrame(-0.45, 0, 0.9, 1.15, 0.05, 0.02, 0.07);
   const back = box(0.86, 1.1, 0.02, 0, 0.575, -0.03);
   const inner = new THREE.Group();
   inner.add(f, back);
-  // 안쪽 그림: 작은 산과 해
-  const sun = cyl(0.08, 0.08, 0.01, 20);
-  sun.rotation.x = Math.PI / 2;
-  sun.position.set(0.15, 0.8, -0.015);
-  inner.add(sun);
+  if (src) {
+    // 오늘의 캐릭터 썸네일 (흑백 도트로 바꿔서)
+    const PW = 0.76;
+    const PH = 1.01;
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), mat);
+    pic.position.set(0, 0.575, -0.015);
+    pic.raycast = noRaycast;
+    inner.add(pic);
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      const tex = new THREE.CanvasTexture(ditherPicture(img, 114, 152));
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      tex.generateMipmaps = false;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      mat.map = tex;
+      mat.needsUpdate = true;
+    };
+    img.src = src;
+  } else {
+    // 안쪽 그림: 작은 해
+    const sun = cyl(0.08, 0.08, 0.01, 20);
+    sun.rotation.x = Math.PI / 2;
+    sun.position.set(0.15, 0.8, -0.015);
+    inner.add(sun);
+  }
   inner.rotation.x = -0.15;
   o.add(inner);
   return o;
@@ -1097,6 +1233,16 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   world.add(shelf);
 
   const clickable: THREE.Group[] = [];
+  /** 묶음 안의 부품(라디오 버튼, 책 한 권 등)을 각각 클릭 대상으로 */
+  const registerParts = (obj: THREE.Group) => {
+    obj.traverse((c) => {
+      if (c !== obj && c.userData.board) {
+        c.userData.baseY = c.position.y;
+        c.userData.lift = 0;
+        clickable.push(c as THREE.Group);
+      }
+    });
+  };
   const addItem = (obj: THREE.Group, board?: ItemKey) => {
     world.add(obj);
     if (board) {
@@ -1112,9 +1258,10 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
 
   // 1단 (맨 아래)
   addItem(at(lyingBooks(), xL + 0.9, top(0), 0.0, 0.1));
-  addItem(at(pictureFrame(), xL + 0.85, top(0) + 0.58, -0.6, 0.15));
+  addItem(at(pictureFrame(opts.frame), xL + 0.85, top(0) + 0.58, -0.6, 0.15), opts.frame ? 'frame' : undefined);
   addItem(at(potPlant(0.95), xL + 2.75, top(0), 0.1));
-  addItem(at(standingBooks(9, 3), 0.45, top(0) + 0.09, -0.05));
+  // 책등에 최신 포스트 제목 → 한 권씩 클릭 대상
+  registerParts(addItem(at(standingBooks(8, 3, 'right', opts.books), 1.5, top(0) + 0.09, -0.05)));
   addItem(at(lyingBooks(), 2.2, top(0) + 1.9, 0.1, 0.15));
 
   // 2단
@@ -1140,13 +1287,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   const radioScreen = createRadioScreen();
   const radio = addItem(at(cassetteRadio(radioScreen), 0.55, top(3), 0.2, 0.05), 'bgm');
   // 라디오 버튼들도 클릭 대상으로 등록 (라디오보다 뒤에 둬야 반전 표시가 덮어써짐)
-  radio.traverse((c) => {
-    if (c !== radio && c.userData.board) {
-      c.userData.baseY = c.position.y;
-      c.userData.lift = 0;
-      clickable.push(c as THREE.Group);
-    }
-  });
+  registerParts(radio);
 
   /* 접지 그림자 */
   const contactGeo = new THREE.PlaneGeometry(1, 1);
@@ -1175,6 +1316,8 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
         (c as THREE.Mesh).material = c.userData.ink ? (on ? fillWhite : fillInk) : on ? fillBlack : fillShade;
       } else if (c.userData.isLine) {
         (c as LineSegments2).material = on ? lineWhite : lineBlack;
+      } else if (c.userData.isLabel) {
+        ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).color.set(on ? 0xffffff : 0x000000);
       } else if (c.userData.isHull) {
         // 곡면 외곽선도 흰색으로 → 검은 면 위에 흰 선
         (c as THREE.Mesh).material = on ? hullWhite : hullBlack;
@@ -1786,7 +1929,8 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     for (const c of clickable) {
       const isBtn = keyOf(c).startsWith('radio-');
       if (c.userData.press > 0) c.userData.press -= dt;
-      let goal = c === hovered ? (isBtn ? 0.015 : 0.08) : 0;
+      const isBook = keyOf(c).startsWith('book-');
+      let goal = c === hovered ? (isBtn ? 0.015 : isBook ? 0.16 : 0.08) : 0;
       if (c.userData.press > 0) goal = -0.035;
       if (c === radio && radioMode) goal = 0;
       c.userData.lift += (goal - c.userData.lift) * Math.min(1, dt * (isBtn ? 25 : 12));

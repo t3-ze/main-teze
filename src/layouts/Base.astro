@@ -6,6 +6,7 @@ import { url } from '../lib/url';
 import bgm from '../data/bgm.json';
 import fontSettings from '../data/fonts.json';
 import { resolveFonts } from '../lib/fonts';
+import { getPosts, getCharacters } from '../lib/data';
 
 interface Crumb { label: string; href?: string }
 interface Props {
@@ -28,6 +29,13 @@ const items = {
   'radio-vol': { label: '볼륨', sub: 'volume' },
   'radio-exit': { label: '라디오 나가기', sub: 'exit' },
 };
+// 선반 아래 칸 책등에 꽂히는 최신 포스트 (왼쪽부터 최신순)
+const books = (await getPosts()).slice(0, 5).map((p) => ({ title: p.data.title, href: url(`/posts/${p.id}`) }));
+books.forEach((b, i) => Object.assign(items, { [`book-${i}`]: { label: b.title, sub: 'post', href: b.href } }));
+// 액자에 하루씩 걸리는 캐릭터 후보 (날짜로 고르는 건 브라우저에서)
+const cast = (await getCharacters())
+  .filter((c) => c.data.thumbnail)
+  .map((c) => ({ name: c.data.name, src: url(c.data.thumbnail!), href: url(`/characters/${c.id}`) }));
 type Track = { title?: string; artist?: string; file?: string; url?: string };
 const tracks = ((bgm.tracks ?? []) as Track[])
   .map((t) => ({ title: t.title || '제목 없음', artist: t.artist || '', src: t.file ? url(t.file) : t.url || '' }))
@@ -49,7 +57,7 @@ const tracks = ((bgm.tracks ?? []) as Track[])
     <ClientRouter fallback="swap" />
   </head>
   <body>
-    <div id="stage" transition:persist="stage" data-items={JSON.stringify(items)} data-tracks={JSON.stringify(tracks)} data-shuffle={bgm.shuffle ? '1' : ''} data-autoplay={(bgm as { autoplay?: boolean }).autoplay === false ? '' : '1'}></div>
+    <div id="stage" transition:persist="stage" data-items={JSON.stringify(items)} data-books={JSON.stringify(books.map((b) => b.title))} data-cast={JSON.stringify(cast)} data-tracks={JSON.stringify(tracks)} data-shuffle={bgm.shuffle ? '1' : ''} data-autoplay={(bgm as { autoplay?: boolean }).autoplay === false ? '' : '1'}></div>
     <div id="shelf-overlay" transition:persist="shelf-overlay"></div>
 
 

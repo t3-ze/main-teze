@@ -47,8 +47,15 @@ function boot() {
       const tracks: Track[] = JSON.parse(stage.dataset.tracks || '[]');
       player = createPlayer(tracks, !!stage.dataset.shuffle, (st) => scene?.setRadioState(st));
       if (stage.dataset.autoplay) player.autoplay();
+      const items = JSON.parse(stage.dataset.items || '{}');
+      // 액자: 날짜마다 캐릭터 한 명 (같은 날엔 누구에게나 같은 캐릭터)
+      const cast: { name: string; src: string; href: string }[] = JSON.parse(stage.dataset.cast || '[]');
+      const today = cast.length ? cast[dailyIndex(cast.length)] : null;
+      if (today) items.frame = { label: today.name, sub: 'today', href: today.href };
       scene = createShelfScene(stage, {
-        items: JSON.parse(stage.dataset.items || '{}'),
+        items,
+        books: JSON.parse(stage.dataset.books || '[]'),
+        frame: today?.src,
         onSelect: (key) => {
           switch (key) {
             case 'bgm':
@@ -65,8 +72,7 @@ function boot() {
             case 'radio-exit':
               return scene?.exitRadio();
           }
-          const items = JSON.parse(stage.dataset.items || '{}');
-          navigate(items[key].href);
+          if (items[key]?.href) navigate(items[key].href);
         },
       });
       player.emit();
@@ -148,4 +154,14 @@ function boot() {
     const close = document.querySelector<HTMLAnchorElement>('[data-close]');
     if (close) navigate(close.href);
   });
+}
+
+/** 오늘 날짜(이 기기 기준)로 0..n-1 중 하나. 날이 바뀌면 다른 값이 나오도록 섞는다 */
+function dailyIndex(n: number) {
+  const d = new Date();
+  let h = d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate();
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+  h ^= h >>> 16;
+  return (h >>> 0) % n;
 }
