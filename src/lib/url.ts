@@ -4,8 +4,11 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 export function url(path = '/'): string {
   if (!path) return BASE + '/';
   if (/^(https?:)?\/\//.test(path) || path.startsWith('data:') || path.startsWith('#')) return path;
-  if (BASE && path.startsWith(BASE + '/')) return path;
-  return BASE + (path.startsWith('/') ? path : '/' + path);
+  let out = BASE && path.startsWith(BASE + '/') ? path : BASE + (path.startsWith('/') ? path : '/' + path);
+  // 페이지 주소는 끝에 / 를 붙여서 GitHub Pages의 리다이렉트를 피한다 (파일 경로는 그대로)
+  const last = out.split(/[?#]/)[0].split('/').pop() ?? '';
+  if (!last.includes('.') && !/[?#]/.test(out) && !out.endsWith('/')) out += '/';
+  return out;
 }
 
 /** Pages CMS reference 값(경로 또는 이름) → 컬렉션 id (확장자 없는 파일명) */
