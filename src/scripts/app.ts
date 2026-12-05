@@ -75,9 +75,11 @@ function boot() {
       const vw = window.innerWidth;
       const r = panel.getBoundingClientRect();
       if (vw > 760) {
-        // 창이 오른쪽에 있으면 씬을 왼쪽으로, 왼쪽에 있으면 오른쪽으로 밀어서 빈 공간 가운데에 물건이 오게
-        if (r.left + r.width / 2 > vw / 2) w = Math.max(0, vw - r.left + 10);
-        else w = -Math.max(0, r.right + 10);
+        // 물건이 창 옆에 일정 거리(gap)를 두고 붙어 있게 씬을 민다
+        // (씬을 w만큼 밀면 물건 중심이 (vw - w) / 2 로 간다)
+        const gap = window.innerHeight * 0.25;
+        if (r.left + r.width / 2 > vw / 2) w = vw - 2 * Math.max(gap, r.left - gap);
+        else w = vw - 2 * Math.min(vw - gap, r.right + gap);
       } else h = panel.offsetHeight + 10;
     }
     scene?.setActive(board, w, h);

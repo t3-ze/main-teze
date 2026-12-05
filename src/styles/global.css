@@ -42,7 +42,8 @@ img { max-width: 100%; display: block; }
 
 /* ---------- 게시판 창 ---------- */
 .panel {
-  position: fixed; z-index: 10; top: 26px; right: 26px; bottom: 26px;
+  /* 화면 가운데 바로 오른쪽에서 열린다 (물건은 그 왼쪽 가까이에 온다) */
+  position: fixed; z-index: 10; top: 26px; left: calc(50% - 20px); bottom: 26px;
   width: var(--panel-w);
   /* 내용만큼만 커지고, 화면보다 길면 스크롤. 세로 가운데 정렬 */
   height: fit-content; max-height: calc(100vh - 52px); margin: auto 0;
