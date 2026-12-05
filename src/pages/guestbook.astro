@@ -11,6 +11,11 @@ import Base from '../layouts/Base.astro';
       <textarea class="search-input gb-msg" name="message" maxlength="1000" rows="4" placeholder="남길 말 (1000자까지)" required></textarea>
       <!-- 봇 거르기: 사람에겐 안 보이는 칸 -->
       <input class="gb-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+      <div class="gb-secret-row">
+        <label class="gb-check"><input type="checkbox" name="secret" /> 비밀글</label>
+        <input class="search-input gb-pw" name="pw" type="password" minlength="4" maxlength="64"
+          placeholder="비밀번호 (4자 이상, 다시 볼 때 필요해요)" autocomplete="new-password" hidden />
+      </div>
       <div class="gb-row">
         <span class="meta" data-status></span>
         <span class="meta gb-count" data-count>0 / 1000</span>
@@ -26,13 +31,24 @@ import Base from '../layouts/Base.astro';
 </Base>
 
 <script>
-  const API = 'https://bvwhfygnoamcmrxxedvv.supabase.co/rest/v1/guestbook';
+  const RPC = 'https://bvwhfygnoamcmrxxedvv.supabase.co/rest/v1/rpc/';
   const KEY = 'sb_publishable_28pXogVZB-gouEowHZ0qBg_QQXPMwCp';
-  const HEAD = { apikey: KEY, 'Content-Type': 'application/json' };
   const PER = 10;
   const COOLDOWN = 30_000;
 
-  interface Entry { id: number; name: string; message: string; created_at: string }
+  interface Entry { id: number; name: string; message: string | null; secret: boolean; created_at: string; total: number }
+
+  /** Supabase 함수 호출 */
+  const rpc = async <T,>(fn: string, body: object): Promise<T> => {
+    const res = await fetch(RPC + fn, {
+      method: 'POST',
+      headers: { apikey: KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error(text);
+    return (text ? JSON.parse(text) : null) as T;
+  };
 
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   const fmt = (iso: string) => {
@@ -52,30 +68,38 @@ import Base from '../layouts/Base.astro';
     const total = root.querySelector<HTMLElement>('[data-total]')!;
     const status = root.querySelector<HTMLElement>('[data-status]')!;
     const count = root.querySelector<HTMLElement>('[data-count]')!;
-    const nameIn = form.elements.namedItem('name') as HTMLInputElement;
+    const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
+    const nameIn = field('name');
     const msgIn = form.elements.namedItem('message') as HTMLTextAreaElement;
+    const secretIn = field('secret');
+    const pwIn = field('pw');
     const send = form.querySelector<HTMLButtonElement>('.gb-send')!;
     let loaded = 0;
 
     nameIn.value = localStorage.getItem('gb-name') ?? '';
     msgIn.addEventListener('input', () => (count.textContent = `${msgIn.value.length} / 1000`));
+    secretIn.addEventListener('change', () => {
+      pwIn.hidden = !secretIn.checked;
+      pwIn.required = secretIn.checked;
+      if (secretIn.checked) pwIn.focus();
+    });
 
     const row = (e: Entry) =>
-      `<li><div class="gb-head"><b>${esc(e.name)}</b><span class="meta">${fmt(e.created_at)}</span></div><p>${esc(e.message)}</p></li>`;
+      `<li data-id="${e.id}"><div class="gb-head"><b>${esc(e.name)}</b><span class="meta">${fmt(e.created_at)}</span></div>${
+        e.secret
+          ? `<div class="gb-locked"><span>비밀글이에요</span><button type="button" class="gb-open" data-open>열기</button></div>`
+          : `<p>${esc(e.message ?? '')}</p>`
+      }</li>`;
 
     const load = async (reset = false) => {
       if (reset) loaded = 0;
       more.disabled = true;
       try {
-        const res = await fetch(`${API}?select=id,name,message,created_at&order=created_at.desc&offset=${loaded}&limit=${PER}`, {
-          headers: { ...HEAD, Prefer: 'count=exact' },
-        });
-        if (!res.ok) throw new Error(String(res.status));
-        const rows: Entry[] = await res.json();
-        const all = Number(res.headers.get('content-range')?.split('/')[1]) || 0;
+        const rows = await rpc<Entry[]>('gb_list', { p_offset: loaded, p_limit: PER });
         if (reset) list.innerHTML = '';
         list.insertAdjacentHTML('beforeend', rows.map(row).join(''));
         loaded += rows.length;
+        const all = rows[0]?.total ?? (reset ? 0 : loaded);
         total.textContent = `entries · ${all}`;
         empty.hidden = all > 0;
         more.hidden = loaded >= all;
@@ -87,12 +111,49 @@ import Base from '../layouts/Base.astro';
       more.disabled = false;
     };
 
+    // 비밀글 열기: 그 자리에 비밀번호 칸을 띄운다
+    list.addEventListener('click', (ev) => {
+      const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-open]');
+      if (!btn) return;
+      const box = btn.closest<HTMLElement>('.gb-locked')!;
+      box.innerHTML = `<form class="gb-unlock"><input class="search-input" type="password" placeholder="비밀번호" maxlength="64" autocomplete="off" required /><button type="submit">확인</button><span class="meta"></span></form>`;
+      box.querySelector('input')!.focus();
+    });
+    list.addEventListener('submit', async (ev) => {
+      const f = (ev.target as HTMLElement).closest<HTMLFormElement>('.gb-unlock');
+      if (!f) return;
+      ev.preventDefault();
+      const li = f.closest<HTMLElement>('li')!;
+      const input = f.querySelector('input')!;
+      const note = f.querySelector<HTMLElement>('.meta')!;
+      const btn = f.querySelector('button')!;
+      btn.disabled = true;
+      try {
+        const msg = await rpc<string | null>('gb_reveal', { p_id: Number(li.dataset.id), p_pw: input.value });
+        if (msg == null) {
+          note.textContent = '비밀번호가 달라요';
+          input.select();
+        } else {
+          f.parentElement!.outerHTML = `<p class="gb-revealed">${esc(msg)}</p>`;
+          return;
+        }
+      } catch (e) {
+        note.textContent = String(e).includes('locked') ? '여러 번 틀려서 잠긴 글이에요' : '확인하지 못했어요';
+      }
+      btn.disabled = false;
+    });
+
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
-      if ((form.elements.namedItem('website') as HTMLInputElement).value) return; // 봇
+      if (field('website').value) return; // 봇
       const name = nameIn.value.trim();
       const message = msgIn.value.trim();
+      const secret = secretIn.checked;
       if (!name || !message) return;
+      if (secret && pwIn.value.length < 4) {
+        status.textContent = '비밀번호는 4자 이상이에요.';
+        return;
+      }
       const last = Number(localStorage.getItem('gb-last') || 0);
       if (Date.now() - last < COOLDOWN) {
         status.textContent = '조금 뒤에 다시 남겨주세요.';
@@ -101,13 +162,13 @@ import Base from '../layouts/Base.astro';
       send.disabled = true;
       status.textContent = '보내는 중…';
       try {
-        const res = await fetch(API, { method: 'POST', headers: { ...HEAD, Prefer: 'return=minimal' }, body: JSON.stringify({ name, message }) });
-        if (!res.ok) throw new Error(String(res.status));
+        await rpc('gb_add', { p_name: name, p_message: message, p_secret: secret, p_pw: secret ? pwIn.value : null });
         localStorage.setItem('gb-name', name);
         localStorage.setItem('gb-last', String(Date.now()));
         msgIn.value = '';
+        pwIn.value = '';
         count.textContent = '0 / 1000';
-        status.textContent = '남겼어요!';
+        status.textContent = secret ? '비밀글로 남겼어요!' : '남겼어요!';
         await load(true);
       } catch {
         status.textContent = '보내지 못했어요. 다시 시도해주세요.';

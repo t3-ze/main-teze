@@ -266,3 +266,20 @@ button.tag:hover { background: var(--ink); color: var(--paper); }
 .gb-more { display: block; margin: 16px auto 0; background: var(--paper); color: var(--ink); }
 .gb-more:hover { background: var(--ink); color: var(--paper); }
 .gb-more[hidden] { display: none; }
+.gb-secret-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gb-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.gb-check input { accent-color: var(--ink); margin: 0; }
+.gb-pw { flex: 1; min-width: 180px; }
+.gb-pw[hidden] { display: none; }
+.gb-locked { display: flex; align-items: center; gap: 10px; margin-top: 6px; color: var(--mute); font-size: 13px; }
+.gb-locked > span {
+  padding: 2px 8px; border: 1px dashed var(--mute);
+  background: radial-gradient(var(--mute) .6px, transparent .8px) 0 0 / 4px 4px;
+}
+.gb-open, .gb-unlock button {
+  font: 11px/1 var(--sans); padding: 5px 9px; background: var(--paper); color: var(--ink);
+  border: var(--line); cursor: var(--cur-paw);
+}
+.gb-open:hover, .gb-unlock button:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+.gb-unlock { display: flex; align-items: center; gap: 6px; flex: 1; }
+.gb-unlock input { padding: 5px 8px; max-width: 160px; }
