@@ -1401,8 +1401,8 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
       return;
     }
     if (keyOf(obj) === 'lamp') {
-      // 램프는 켜고 끄기만
-      lampTarget = lampTarget > 0.5 ? 0 : 1;
+      // 램프는 다크/라이트 모드 전환만
+      toggleTheme();
       return;
     }
     if (keyOf(obj) === 'about') bearReact();
@@ -1465,22 +1465,19 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     }
   };
 
-  // 램프: 누르면 켜고 끄기. 밤(19시~6시)에는 저절로 켜지고 주변이 어두워진다
+  // 램프 = 다크/라이트 모드 스위치. 켜면 방이 어두워지고 램프에 불이 들어온다 (선택은 기억)
   const lampGlobe = lampObj.getObjectByName('lampGlobe')!;
-  const isNight = () => {
-    const q = new URLSearchParams(location.search).get('night'); // ?night=1 / ?night=0 로 미리보기
-    if (q === '1' || q === '0') return q === '1';
-    const h = new Date().getHours();
-    return h >= 19 || h < 6;
-  };
-  let nightTarget = isNight() ? 1 : 0;
-  let lampTarget = nightTarget;
+  let nightTarget = localStorage.getItem('theme') === 'dark' ? 1 : 0;
   ditherUniforms.uNight.value = nightTarget;
-  // 밤에는 이름표/연결선이 검은 배경에서도 보이게 (CSS)
+  ditherUniforms.uLampOn.value = nightTarget;
+  // 다크 모드에서는 이름표/연결선이 검은 배경에서도 보이게 (CSS)
   const markNight = () => document.documentElement.classList.toggle('night', nightTarget === 1);
   markNight();
-  ditherUniforms.uLampOn.value = lampTarget;
-  let nightCheck = 0;
+  const toggleTheme = () => {
+    nightTarget = nightTarget ? 0 : 1;
+    localStorage.setItem('theme', nightTarget ? 'dark' : 'light');
+    markNight();
+  };
   // 불빛 줄기 (항상 카메라를 향하는 짧은 선들)
   const rays = (() => {
     const pos: number[] = [];
@@ -1549,19 +1546,10 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
         hearts.splice(i, 1);
       }
     }
-    // 밤 / 램프
-    nightCheck += dt;
-    if (nightCheck > 60) {
-      nightCheck = 0;
-      const n = isNight() ? 1 : 0;
-      if (n !== nightTarget) {
-        lampTarget = nightTarget = n;
-        markNight();
-      }
-    }
+    // 다크 모드 / 램프
     const u = ditherUniforms;
     u.uNight.value += (nightTarget - u.uNight.value) * Math.min(1, dt * 3);
-    u.uLampOn.value += (lampTarget - u.uLampOn.value) * Math.min(1, dt * 6);
+    u.uLampOn.value += (nightTarget - u.uLampOn.value) * Math.min(1, dt * 6);
     lampGlobe.getWorldPosition(u.uLampPos.value);
     rays.position.copy(u.uLampPos.value);
     rays.quaternion.copy(camera.quaternion);
