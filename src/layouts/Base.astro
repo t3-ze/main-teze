@@ -97,6 +97,7 @@ const tracks = ((bgm.tracks ?? []) as Track[])
   import { navigate } from 'astro:transitions/client';
   import { createShelfScene, type BoardKey } from '../scripts/shelf';
   import { createPlayer } from '../scripts/player';
+  import { makeWindow } from '../scripts/windows';
 
   type Scene = ReturnType<typeof createShelfScene>;
   let scene: Scene | null = null;
@@ -129,14 +130,23 @@ const tracks = ((bgm.tracks ?? []) as Track[])
     let w = 0;
     let h = 0;
     if (panel) {
-      if (window.innerWidth > 760) w = panel.offsetWidth + 26;
-      else h = panel.offsetHeight + 10;
+      const vw = window.innerWidth;
+      const r = panel.getBoundingClientRect();
+      if (vw > 760) {
+        // 창이 오른쪽에 있으면 씬을 왼쪽으로, 왼쪽에 있으면 오른쪽으로 밀어서 빈 공간 가운데에 물건이 오게
+        if (r.left + r.width / 2 > vw / 2) w = Math.max(0, vw - r.left + 10);
+        else w = -Math.max(0, r.right + 10);
+      } else h = panel.offsetHeight + 10;
     }
     scene?.setActive(board, w, h);
   }
 
   document.addEventListener('astro:page-load', () => {
     init();
+    const panel = document.querySelector<HTMLElement>('main.panel');
+    if (panel) makeWindow(panel, 'panel', syncPanel);
+    const playerEl = document.querySelector<HTMLElement>('[data-player]');
+    if (playerEl) makeWindow(playerEl, 'player');
     syncPanel();
   });
   window.addEventListener('resize', syncPanel);

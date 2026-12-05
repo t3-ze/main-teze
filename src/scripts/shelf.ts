@@ -991,7 +991,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     center.y -= obj.userData.lift ?? 0;
     const size = b.getSize(new THREE.Vector3()).length();
     const fov = THREE.MathUtils.degToRad(camera.fov);
-    const aspect = Math.max(0.6, Math.min(1.6, (width - panelOffsetTarget.x * 2) / Math.max(1, height - panelOffsetTarget.y * 2)));
+    const aspect = Math.max(0.6, Math.min(1.6, (width - Math.abs(panelOffsetTarget.x) * 2) / Math.max(1, height - Math.abs(panelOffsetTarget.y) * 2)));
     const dist = Math.max(3.2, (size * 0.95) / Math.tan(fov / 2) / Math.min(1, aspect));
     const az = -0.32;
     const el = 0.2;
