@@ -1430,7 +1430,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
       if (radioMode && !hitsRadio(e.clientX, e.clientY)) exitRadio();
       return;
     }
-    playClick();
+    playClick(keyOf(obj).startsWith('radio-') ? 'radio' : 'click');
     if (keyOf(obj) === 'lamp') {
       // 램프는 다크/라이트 모드 전환만
       toggleTheme();
