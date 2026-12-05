@@ -1818,9 +1818,11 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
             radioMode = false;
             radioSaved = null;
           } else if (!active)
-            saved = intro < 1
-              ? { p: introTo.clone(), t: TARGET.clone() } // 첫 로딩 중이면 기본 시점으로 복귀
-              : { p: camera.position.clone(), t: controls.target.clone() };
+            saved = fly
+              ? { p: fly.toP.clone(), t: fly.toT.clone() } // 창을 닫고 돌아가는 중이면, 반쯤 다가간 곳이 아니라 돌아갈 곳을 기억
+              : intro < 1
+                ? { p: introTo.clone(), t: TARGET.clone() } // 첫 로딩 중이면 기본 시점으로 복귀
+                : { p: camera.position.clone(), t: controls.target.clone() };
           closeUp(next);
         } else if (saved) {
           flyTo(saved.p, saved.t);
