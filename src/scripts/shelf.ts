@@ -961,13 +961,62 @@ function magnifier() {
   return o;
 }
 
-function globeLamp() {
+/* 스노우볼 (다크/라이트 스위치). 유리는 투명 + 카메라를 향한 원 테두리 */
+const GLOBE_R = 0.48;
+const GLOBE_Y = 0.76; // 유리구 중심 높이
+const glassMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+function snowGlobe() {
   const o = new THREE.Group();
-  const base = lathe([[0, 0], [0.18, 0], [0.18, 0.5], [0.15, 0.58], [0, 0.6]], 28);
-  const globe = sphere(0.5);
-  globe.name = 'lampGlobe';
-  globe.position.set(0.18, 1.05, 0);
-  o.add(base, globe);
+  // 받침 (나무 받침대 느낌의 둥근 단)
+  o.add(lathe([[0, 0], [0.44, 0], [0.44, 0.07], [0.4, 0.11], [0.37, 0.3], [0.31, 0.36], [0, 0.36]], 32));
+  // 유리: 클릭 판정용 투명 구. 반전 표시에서 제외
+  const glass = part(new THREE.SphereGeometry(GLOBE_R, 24, 16), { edges: false });
+  glass.material = glassMat;
+  glass.userData.glass = true;
+  glass.name = 'lampGlobe';
+  glass.position.y = GLOBE_Y;
+  glass.castShadow = false;
+  o.add(glass);
+  // 테두리 + 반짝이 (매 프레임 카메라를 향하게 돌림)
+  const pos: number[] = [];
+  const N = 48;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const b = ((i + 1) / N) * Math.PI * 2;
+    pos.push(Math.cos(a) * GLOBE_R, Math.sin(a) * GLOBE_R, 0, Math.cos(b) * GLOBE_R, Math.sin(b) * GLOBE_R, 0);
+  }
+  for (let i = 0; i < 6; i++) {
+    const r = GLOBE_R * 0.78;
+    const a = 1.95 + i * 0.12;
+    const b = a + 0.12;
+    pos.push(Math.cos(a) * r, Math.sin(a) * r, 0, Math.cos(b) * r, Math.sin(b) * r, 0);
+  }
+  const rg = new LineSegmentsGeometry();
+  rg.setPositions(pos);
+  const ring = new LineSegments2(rg, lineBlack);
+  ring.raycast = noRaycast;
+  ring.name = 'globeRing';
+  ring.position.y = GLOBE_Y;
+  o.add(ring);
+  // 안쪽: 눈 쌓인 바닥 + 작은 전나무
+  const groundY = GLOBE_Y - GLOBE_R * 0.62;
+  const ground = cyl(GLOBE_R * 0.76, GLOBE_R * 0.78, 0.05, 28);
+  ground.position.y = groundY;
+  o.add(ground);
+  const tree = new THREE.Group();
+  const t1 = cyl(0, 0.15, 0.22, 16);
+  t1.position.y = 0.17;
+  const t2 = cyl(0, 0.11, 0.18, 16);
+  t2.position.y = 0.3;
+  const trunk = cyl(0.03, 0.03, 0.08, 8);
+  trunk.position.y = 0.04;
+  tree.add(trunk, t1, t2);
+  tree.position.set(-0.07, groundY + 0.02, -0.04);
+  o.add(tree);
+  const inner = new THREE.Group();
+  inner.name = 'globeInner';
+  inner.position.y = GLOBE_Y;
+  o.add(inner);
   return o;
 }
 
@@ -1128,6 +1177,8 @@ function pictureFrame(src?: string) {
   }
   inner.rotation.x = -0.15;
   o.add(inner);
+  // 뒤 받침다리 (액자 뒷판 → 바닥). 기울어진 뒷판 위의 점에서 내려온다
+  o.add(rod(V(0, 0.735, -0.156), V(0, 0.01, -0.32), 0.022));
   return o;
 }
 
@@ -1257,8 +1308,9 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   const xR = W / 2 - POST;
 
   // 1단 (맨 아래)
-  addItem(at(lyingBooks(), xL + 0.9, top(0), 0.0, 0.1));
-  addItem(at(pictureFrame(opts.frame), xL + 0.85, top(0) + 0.58, -0.6, 0.15), opts.frame ? 'frame' : undefined);
+  addItem(at(lyingBooks(), xL + 1.5, top(0), -0.05, 0.1));
+  // 책더미 맨 위 책(높이 0.58)에 받침다리로 세움
+  addItem(at(pictureFrame(opts.frame), xL + 1.5, top(0) + 0.58, 0.0, 0.15), opts.frame ? 'frame' : undefined);
   addItem(at(potPlant(0.95), xL + 2.75, top(0), 0.1));
   // 책등에 최신 포스트 제목 → 한 권씩 클릭 대상
   registerParts(addItem(at(standingBooks(8, 3, 'right', opts.books), 1.5, top(0) + 0.09, -0.05)));
@@ -1282,7 +1334,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   addItem(at(mug(), 3.05, 8.75 + 0.09, 0.2));
 
   // 맨 위
-  const lampObj = addItem(at(globeLamp(), xL + 0.9, top(3), -0.1), 'lamp');
+  const lampObj = addItem(at(snowGlobe(), xL + 1.05, top(3), -0.1), 'lamp');
   addItem(at(vasePlant(), 2.6, top(3), 0.1));
   const radioScreen = createRadioScreen();
   const radio = addItem(at(cassetteRadio(radioScreen), 0.55, top(3), 0.2, 0.05), 'bgm');
@@ -1312,6 +1364,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   /* 재질 교체 (hover 반전) */
   const setInverted = (obj: THREE.Object3D, on: boolean) => {
     obj.traverse((c) => {
+      if (c.userData.glass) return; // 스노우볼 유리는 늘 투명
       if (c.userData.isPart) {
         (c as THREE.Mesh).material = c.userData.ink ? (on ? fillWhite : fillInk) : on ? fillBlack : fillShade;
       } else if (c.userData.isLine) {
@@ -1684,7 +1737,104 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     sp.userData.aspect = tex.aspect;
   };
 
-  // 램프 = 다크/라이트 모드 스위치. 켜면 방이 어두워지고 램프에 불이 들어온다 (선택은 기억)
+  // 스노우볼 안의 계절 입자: 겨울 눈 · 봄 꽃잎 · 여름 물방울 · 가을 낙엽
+  /** ink 색 모양 + rim 색 테두리 1칸 */
+  const pixelSprite = (mask: string[], ink: string, rim: string) => {
+    const h = mask.length + 2;
+    const w = Math.max(...mask.map((r) => r.length)) + 2;
+    const on = (x: number, y: number) => mask[y - 1]?.[x - 1] === '#';
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d')!;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        if (on(x, y)) g.fillStyle = ink;
+        else if ([-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => on(x + dx, y + dy)))) g.fillStyle = rim;
+        else continue;
+        g.fillRect(x, y, 1, 1);
+      }
+    const t = new THREE.CanvasTexture(c);
+    t.magFilter = THREE.NearestFilter;
+    t.minFilter = THREE.NearestFilter;
+    t.generateMipmaps = false;
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const month = new Date().getMonth(); // 0=1월
+  const season = month === 11 || month < 2 ? 'winter' : month < 5 ? 'spring' : month < 8 ? 'summer' : 'autumn';
+  const SEASON = {
+    winter: { fall: -0.12, size: 0.07, texs: [pixelSprite(['.#.', '###', '.#.'], '#fff', '#000'), pixelSprite(['##', '##'], '#fff', '#000')] },
+    spring: { fall: -0.09, size: 0.085, texs: [pixelSprite(['.##', '###', '##.'], '#fff', '#000'), pixelSprite(['##.', '###', '.#.'], '#fff', '#000')] },
+    summer: { fall: 0.1, size: 0.075, texs: [pixelSprite(['.##.', '#..#', '#..#', '.##.'], '#000', '#fff'), pixelSprite(['##', '##'], '#000', '#fff')] },
+    autumn: { fall: -0.1, size: 0.09, texs: [pixelSprite(['..#..', '.###.', '#####', '.###.', '..#..'], '#000', '#fff'), pixelSprite(['.##', '###', '#..'], '#000', '#fff')] },
+  }[season];
+  const globeInner = lampObj.getObjectByName('globeInner')!;
+  const globeRing = lampObj.getObjectByName('globeRing') as LineSegments2;
+  const IN_R = GLOBE_R * 0.84; // 입자가 움직이는 구 반지름
+  const FLOOR = -GLOBE_R * 0.55; // 바닥 (유리 중심 기준)
+  const randomInGlobe = (top = false) => {
+    for (;;) {
+      const v = new THREE.Vector3((Math.random() * 2 - 1) * IN_R, (Math.random() * 2 - 1) * IN_R, (Math.random() * 2 - 1) * IN_R);
+      if (top) v.y = Math.abs(v.y) * 0.6 + IN_R * 0.3;
+      if (v.y > FLOOR && v.length() < IN_R) return v;
+    }
+  };
+  const flakes = Array.from({ length: 26 }, () => {
+    const sp = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: SEASON.texs[Math.random() < 0.6 ? 0 : 1], transparent: true, alphaTest: 0.5 }),
+    );
+    sp.position.copy(randomInGlobe());
+    sp.scale.setScalar(SEASON.size * (0.8 + Math.random() * 0.4));
+    sp.raycast = noRaycast;
+    globeInner.add(sp);
+    return { s: sp, v: new THREE.Vector3(0, SEASON.fall, 0), ph: Math.random() * 6, spin: (Math.random() - 0.5) * 3 };
+  });
+  let stir = 0; // 흔들었을 때 소용돌이 세기
+  let shakeT = -1;
+  const shakeGlobe = () => {
+    shakeT = 0;
+    stir = 1;
+    for (const f of flakes) f.v.set((Math.random() - 0.5) * 0.4, 0.5 + Math.random() * 0.6, (Math.random() - 0.5) * 0.4);
+  };
+  const updateGlobe = (dt: number) => {
+    // 흔들림 (받침 기준으로 좌우로 까딱까딱)
+    if (shakeT >= 0) {
+      shakeT += dt;
+      lampObj.rotation.z = Math.sin(shakeT * 28) * 0.1 * Math.exp(-shakeT * 4);
+      if (shakeT > 1.5) {
+        shakeT = -1;
+        lampObj.rotation.z = 0;
+      }
+    }
+    stir *= Math.exp(-dt * 0.9);
+    // 테두리는 늘 카메라를 향한 원
+    globeRing.quaternion.copy(lampObj.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(camera.quaternion));
+    globeRing.material = ditherUniforms.uNight.value > 0.5 ? lineWhite : lineBlack;
+    for (const f of flakes) {
+      const p = f.s.position;
+      // 원래 속도(떨어지거나 떠오름)로 천천히 돌아감 + 소용돌이 + 살랑
+      f.v.x += (0 - f.v.x) * dt * 1.2;
+      f.v.z += (0 - f.v.z) * dt * 1.2;
+      f.v.y += (SEASON.fall - f.v.y) * dt * 1.2;
+      p.x += (f.v.x - p.z * stir * 2.2 + Math.sin(time * 1.3 + f.ph) * 0.03) * dt;
+      p.z += (f.v.z + p.x * stir * 2.2) * dt;
+      p.y += f.v.y * dt;
+      (f.s.material as THREE.SpriteMaterial).rotation += f.spin * dt * (season === 'summer' ? 0 : 1);
+      // 유리 밖으로 못 나가게
+      const len = p.length();
+      if (len > IN_R) p.multiplyScalar(IN_R / len);
+      // 바닥에 닿으면 위에서 다시 (물방울은 위에 닿으면 바닥에서 다시)
+      if (SEASON.fall < 0 && p.y < FLOOR && stir < 0.3) p.copy(randomInGlobe(true));
+      if (SEASON.fall > 0 && p.y > IN_R * 0.8 && stir < 0.3) {
+        p.copy(randomInGlobe());
+        p.y = FLOOR + 0.02;
+      }
+      if (p.y < FLOOR) p.y = FLOOR;
+    }
+  };
+
+  // 스노우볼 = 다크/라이트 모드 스위치. 켜면 방이 어두워지고 스노우볼에 불이 들어온다 (선택은 기억)
   const lampGlobe = lampObj.getObjectByName('lampGlobe')!;
   let nightTarget = localStorage.getItem('theme') === 'dark' ? 1 : 0;
   ditherUniforms.uNight.value = nightTarget;
@@ -1693,6 +1843,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   const markNight = () => document.documentElement.classList.toggle('night', nightTarget === 1);
   markNight();
   const toggleTheme = () => {
+    shakeGlobe();
     nightTarget = nightTarget ? 0 : 1;
     localStorage.setItem('theme', nightTarget ? 'dark' : 'light');
     markNight();
@@ -1703,8 +1854,8 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     const N = 10;
     for (let i = 0; i < N; i++) {
       const a = (i / N) * Math.PI * 2 + 0.3;
-      const r1 = 0.68;
-      const r2 = i % 2 ? 0.88 : 1.0;
+      const r1 = 0.6;
+      const r2 = i % 2 ? 0.78 : 0.9;
       pos.push(Math.cos(a) * r1, Math.sin(a) * r1, 0, Math.cos(a) * r2, Math.sin(a) * r2, 0);
     }
     const geo = new LineSegmentsGeometry();
@@ -1789,6 +1940,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
         notes.splice(i, 1);
       }
     }
+    updateGlobe(dt);
     // 다크 모드 / 램프
     const u = ditherUniforms;
     // 전환 애니메이션 없이 바로 바뀐다 (번지는 디더링 없음)

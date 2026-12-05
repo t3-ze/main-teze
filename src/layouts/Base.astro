@@ -22,7 +22,7 @@ const fullTitle = title ? `${title} — ${siteName}` : siteName;
 const items = {
   ...Object.fromEntries(Object.entries(BOARDS).map(([k, v]) => [k, { label: v.label, sub: v.en, href: url(v.href) }])),
   bgm: { label: 'BGM', sub: 'radio' },
-  lamp: { label: '램프', sub: 'dark / light' },
+  lamp: { label: '스노우볼', sub: 'dark / light' },
   'radio-prev': { label: '이전 곡', sub: 'prev' },
   'radio-play': { label: '재생 / 일시정지', sub: 'play' },
   'radio-next': { label: '다음 곡', sub: 'next' },
