@@ -88,6 +88,8 @@ function boot() {
     const panel = document.querySelector<HTMLElement>('main.panel');
     // 창을 옮기거나 키워도 3D는 그대로 (연결선만 따라감)
     if (panel) makeWindow(panel, 'panel');
+    // 창을 닫고 나오면(게시판이 없는 첫 화면) 옮겨 둔 위치·크기를 잊는다
+    else localStorage.removeItem('win:panel');
     syncPanel();
     if (pendingRadio && !panel) {
       pendingRadio = false;
