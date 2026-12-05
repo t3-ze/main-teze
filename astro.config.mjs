@@ -2,10 +2,10 @@
 import { defineConfig } from 'astro/config';
 import { rehypeBase } from './src/lib/rehype-base.mjs';
 
-// GitHub Pages: https://t3-ze.github.io/main-teze/
-// 커스텀 도메인을 연결하면 SITE/BASE 환경변수로 바꿔주면 됩니다 (BASE=/).
-const site = process.env.SITE ?? 'https://t3-ze.github.io';
-const base = process.env.BASE ?? '/main-teze';
+// GitHub Pages + 커스텀 도메인: https://teze.my/
+// (예전 주소 t3-ze.github.io/main-teze/ 는 GitHub가 teze.my 로 넘겨준다)
+const site = process.env.SITE ?? 'https://teze.my';
+const base = process.env.BASE ?? '/';
 
 export default defineConfig({
   site,
