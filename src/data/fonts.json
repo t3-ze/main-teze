@@ -1,8 +1,8 @@
 {
-  "body": "pretendard",
-  "heading": "same",
+  "body": "custom",
+  "heading": "galmuri",
   "ui": "mono",
-  "size": 14,
-  "custom_name": "",
-  "custom_css": ""
+  "size": 12,
+  "custom_name": "Mulmaru",
+  "custom_css": "@font-face {\n    font-family: 'Mulmaru';\n    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/2601-4@1.1/Mulmaru.woff2') format('woff2');\n    font-weight: normal;\n    font-display: swap;\n}"
 }
