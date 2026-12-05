@@ -56,9 +56,9 @@ img { max-width: 100%; display: block; }
 .panel-bar {
   display: flex; align-items: center; gap: 10px;
   border-bottom: var(--line); padding: 0 6px 0 12px; height: 34px; flex: none;
-  font: 12px/1 var(--mono);
+  font: 12px/1.6 var(--mono);
 }
-.panel-bar .crumbs { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.panel-bar .crumbs { flex: 1; overflow: hidden; line-height: 1.6; padding: 2px 0; white-space: nowrap; text-overflow: ellipsis; }
 .panel-bar .crumbs a { text-decoration: none; }
 .panel-bar .crumbs a:hover { text-decoration: underline; }
 .panel-bar .sq { width: 9px; height: 9px; background: var(--ink); flex: none; }
