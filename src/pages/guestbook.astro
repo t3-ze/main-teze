@@ -1,0 +1,122 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="방명록" board="guestbook">
+  <h1 class="h1">방명록</h1>
+  <div class="meta">한마디 남기고 가세요</div>
+
+  <div class="gb" data-guestbook>
+    <form class="gb-form" data-form>
+      <input class="search-input gb-name" name="name" maxlength="20" placeholder="이름" autocomplete="nickname" required />
+      <textarea class="search-input gb-msg" name="message" maxlength="500" rows="4" placeholder="남길 말 (500자까지)" required></textarea>
+      <!-- 봇 거르기: 사람에겐 안 보이는 칸 -->
+      <input class="gb-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+      <div class="gb-row">
+        <span class="meta" data-status></span>
+        <span class="meta gb-count" data-count>0 / 500</span>
+        <button type="submit" class="gb-send">보내기</button>
+      </div>
+    </form>
+
+    <div class="label" data-total>entries</div>
+    <ul class="gb-list" data-list></ul>
+    <p class="empty" data-empty hidden>아직 남겨진 글이 없어요. 첫 글을 남겨주세요.</p>
+    <button type="button" class="gb-more" data-more hidden>더 보기</button>
+  </div>
+</Base>
+
+<script>
+  const API = 'https://bvwhfygnoamcmrxxedvv.supabase.co/rest/v1/guestbook';
+  const KEY = 'sb_publishable_28pXogVZB-gouEowHZ0qBg_QQXPMwCp';
+  const HEAD = { apikey: KEY, 'Content-Type': 'application/json' };
+  const PER = 10;
+  const COOLDOWN = 30_000;
+
+  interface Entry { id: number; name: string; message: string; created_at: string }
+
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const fmt = (iso: string) => {
+    const d = new Date(iso);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  };
+
+  function init() {
+    const root = document.querySelector<HTMLElement>('[data-guestbook]');
+    if (!root || root.dataset.ready) return;
+    root.dataset.ready = '1';
+    const form = root.querySelector<HTMLFormElement>('[data-form]')!;
+    const list = root.querySelector<HTMLElement>('[data-list]')!;
+    const empty = root.querySelector<HTMLElement>('[data-empty]')!;
+    const more = root.querySelector<HTMLButtonElement>('[data-more]')!;
+    const total = root.querySelector<HTMLElement>('[data-total]')!;
+    const status = root.querySelector<HTMLElement>('[data-status]')!;
+    const count = root.querySelector<HTMLElement>('[data-count]')!;
+    const nameIn = form.elements.namedItem('name') as HTMLInputElement;
+    const msgIn = form.elements.namedItem('message') as HTMLTextAreaElement;
+    const send = form.querySelector<HTMLButtonElement>('.gb-send')!;
+    let loaded = 0;
+
+    nameIn.value = localStorage.getItem('gb-name') ?? '';
+    msgIn.addEventListener('input', () => (count.textContent = `${msgIn.value.length} / 500`));
+
+    const row = (e: Entry) =>
+      `<li><div class="gb-head"><b>${esc(e.name)}</b><span class="meta">${fmt(e.created_at)}</span></div><p>${esc(e.message)}</p></li>`;
+
+    const load = async (reset = false) => {
+      if (reset) loaded = 0;
+      more.disabled = true;
+      try {
+        const res = await fetch(`${API}?select=id,name,message,created_at&order=created_at.desc&offset=${loaded}&limit=${PER}`, {
+          headers: { ...HEAD, Prefer: 'count=exact' },
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        const rows: Entry[] = await res.json();
+        const all = Number(res.headers.get('content-range')?.split('/')[1]) || 0;
+        if (reset) list.innerHTML = '';
+        list.insertAdjacentHTML('beforeend', rows.map(row).join(''));
+        loaded += rows.length;
+        total.textContent = `entries · ${all}`;
+        empty.hidden = all > 0;
+        more.hidden = loaded >= all;
+      } catch {
+        total.textContent = 'entries';
+        empty.hidden = false;
+        empty.textContent = '방명록을 불러오지 못했어요. 잠시 뒤에 다시 와주세요.';
+      }
+      more.disabled = false;
+    };
+
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      if ((form.elements.namedItem('website') as HTMLInputElement).value) return; // 봇
+      const name = nameIn.value.trim();
+      const message = msgIn.value.trim();
+      if (!name || !message) return;
+      const last = Number(localStorage.getItem('gb-last') || 0);
+      if (Date.now() - last < COOLDOWN) {
+        status.textContent = '조금 뒤에 다시 남겨주세요.';
+        return;
+      }
+      send.disabled = true;
+      status.textContent = '보내는 중…';
+      try {
+        const res = await fetch(API, { method: 'POST', headers: { ...HEAD, Prefer: 'return=minimal' }, body: JSON.stringify({ name, message }) });
+        if (!res.ok) throw new Error(String(res.status));
+        localStorage.setItem('gb-name', name);
+        localStorage.setItem('gb-last', String(Date.now()));
+        msgIn.value = '';
+        count.textContent = '0 / 500';
+        status.textContent = '남겼어요!';
+        await load(true);
+      } catch {
+        status.textContent = '보내지 못했어요. 다시 시도해주세요.';
+      }
+      send.disabled = false;
+    });
+    more.addEventListener('click', () => load());
+    load(true);
+  }
+
+  document.addEventListener('astro:page-load', init);
+</script>

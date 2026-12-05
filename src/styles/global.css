@@ -245,3 +245,24 @@ button.tag:hover { background: var(--ink); color: var(--paper); }
 .pager a:hover, .pager button:not(:disabled):hover { border-color: var(--ink); }
 .pager .on { background: var(--ink); color: var(--paper); }
 .pager .off, .pager button:disabled { opacity: .3; }
+
+/* ---------- 방명록 (우편함) ---------- */
+.gb-form { display: grid; gap: 8px; margin: 18px 0 6px; }
+.gb-msg { resize: vertical; min-height: 84px; font: inherit; line-height: 1.6; }
+.gb-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.gb-row { display: flex; align-items: center; gap: 10px; }
+.gb-row [data-status] { flex: 1; }
+.gb-send, .gb-more {
+  font: 12px/1 var(--sans); padding: 9px 16px; background: var(--ink); color: var(--paper);
+  border: var(--line); border-radius: 0; cursor: var(--cur-paw);
+}
+.gb-send:hover:not(:disabled) { box-shadow: 3px 3px 0 var(--mute); }
+.gb-send:disabled, .gb-more:disabled { opacity: .4; }
+.gb-list { list-style: none; margin: 0; padding: 0; border-top: var(--line); }
+.gb-list li { border-bottom: var(--line); padding: 12px 4px; }
+.gb-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.gb-head b { font-family: var(--heading, var(--sans)); font-weight: 600; }
+.gb-list p { margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; line-height: 1.6; }
+.gb-more { display: block; margin: 16px auto 0; background: var(--paper); color: var(--ink); }
+.gb-more:hover { background: var(--ink); color: var(--paper); }
+.gb-more[hidden] { display: none; }

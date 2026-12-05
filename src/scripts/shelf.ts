@@ -12,8 +12,8 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 
 export type RadioKey = 'radio-prev' | 'radio-play' | 'radio-next' | 'radio-exit' | 'radio-vol';
-export type ItemKey = 'about' | 'characters' | 'posts' | 'gallery' | 'search' | 'bgm' | 'lamp' | 'frame' | `book-${number}` | RadioKey;
-export type BoardKey = 'about' | 'characters' | 'posts' | 'gallery' | 'search';
+export type ItemKey = 'about' | 'characters' | 'posts' | 'gallery' | 'search' | 'guestbook' | 'bgm' | 'lamp' | 'frame' | `book-${number}` | RadioKey;
+export type BoardKey = 'about' | 'characters' | 'posts' | 'gallery' | 'search' | 'guestbook';
 export interface ItemInfo {
   label: string;
   sub?: string;
@@ -639,6 +639,40 @@ function mug() {
   // 김
   const steam = tube([V(0, 0.7, 0), V(0.06, 0.85, 0), V(-0.04, 1.0, 0), V(0.03, 1.15, 0)], 0.008, { cast: false });
   o.add(body, handle, steam);
+  return o;
+}
+
+/** 방명록 우편함: 아치 지붕 몸통 + 앞문 + 옆 깃발 + 삐져나온 편지 */
+function mailbox() {
+  const o = new THREE.Group();
+  const w = 0.5, h = 0.34, d = 0.78;
+  const arch = (ww: number, hh: number) => {
+    const s = new THREE.Shape();
+    s.moveTo(-ww / 2, 0);
+    s.lineTo(ww / 2, 0);
+    s.lineTo(ww / 2, hh);
+    s.absarc(0, hh, ww / 2, 0, Math.PI, false);
+    s.lineTo(-ww / 2, 0);
+    return s;
+  };
+  const bodyGeo = new THREE.ExtrudeGeometry(arch(w, h), { depth: d, bevelEnabled: false, curveSegments: 16 });
+  bodyGeo.translate(0, 0, -d / 2);
+  const body = part(bodyGeo, { threshold: 30, outline: true });
+  body.position.y = 0.06;
+  // 앞문 (살짝 튀어나온 판) + 손잡이
+  const doorGeo = new THREE.ExtrudeGeometry(arch(w + 0.03, h), { depth: 0.035, bevelEnabled: false, curveSegments: 16 });
+  const door = part(doorGeo, { threshold: 30, outline: true });
+  door.position.set(0, 0.045, d / 2);
+  const knob = box(0.1, 0.035, 0.05, 0, 0.22, d / 2 + 0.05);
+  // 받침
+  const base = box(w + 0.12, 0.06, d + 0.1, 0, 0.03, 0);
+  // 편지 (문틈에 끼워진 봉투)
+  const letter = box(0.3, 0.2, 0.012, 0, 0.06 + h + 0.12, d / 2 + 0.1);
+  letter.rotation.x = -0.35;
+  // 옆 깃발 (올라간 상태)
+  const pole = rod(V(-w / 2 - 0.03, 0.2, -0.05), V(-w / 2 - 0.03, 0.72, -0.05), 0.018);
+  const flag = box(0.02, 0.14, 0.22, -w / 2 - 0.03, 0.64, 0.06);
+  o.add(base, body, door, knob, letter, pole, flag);
   return o;
 }
 
@@ -1338,6 +1372,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   const lampObj = addItem(at(snowGlobe(), xL + 1.1, top(3), -0.1), 'lamp');
   lampObj.scale.setScalar(GLOBE_SCALE);
   addItem(at(vasePlant(), 2.6, top(3), 0.1));
+  addItem(at(mailbox(), -1.4, top(3), 0.35, -0.45), 'guestbook').scale.setScalar(1.5);
   const radioScreen = createRadioScreen();
   const radio = addItem(at(cassetteRadio(radioScreen), 0.55, top(3), 0.2, 0.05), 'bgm');
   // 라디오 버튼들도 클릭 대상으로 등록 (라디오보다 뒤에 둬야 반전 표시가 덮어써짐)
