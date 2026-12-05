@@ -1,135 +1,100 @@
-/** 라디오와 연결된 BGM 플레이리스트. 페이지 이동해도 계속 재생된다(플레이어 DOM은 transition:persist). */
-interface Track {
+/**
+ * 라디오와 연결된 BGM 플레이어 (화면 UI 없음 — 곡 정보는 3D 라디오의 LCD에 나온다).
+ * 페이지를 이동해도 계속 재생된다.
+ */
+export interface Track {
   title: string;
   artist: string;
   src: string;
 }
-interface PlayerOptions {
-  onOpen: (open: boolean) => void;
-  onPlaying: (playing: boolean) => void;
+export interface PlayerState {
+  title: string;
+  artist: string;
+  index: number;
+  total: number;
+  playing: boolean;
+  volume: number;
 }
 
-const fmt = (s: number) => {
-  if (!isFinite(s)) return '0:00';
-  const m = Math.floor(s / 60);
-  return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-};
+const VOLUMES = [0.25, 0.5, 0.75, 1];
 
-export function createPlayer(opts: PlayerOptions) {
+export function createPlayer(tracksIn: Track[], shuffle: boolean, onChange: (s: PlayerState) => void) {
   const audio = new Audio();
   audio.preload = 'none';
-  let tracks: Track[] = [];
-  let order: number[] = [];
+  const tracks = tracksIn.filter((t) => t.src);
+  const order = tracks.map((_, i) => i);
+  if (shuffle) order.sort(() => Math.random() - 0.5);
   let idx = 0;
   let started = false;
-  let root: HTMLElement | null = null;
+  let failed = false;
 
-  const vol = Number(localStorage.getItem('bgm-volume') ?? '0.6');
-  audio.volume = isFinite(vol) ? vol : 0.6;
+  const saved = Number(localStorage.getItem('bgm-volume'));
+  audio.volume = VOLUMES.includes(saved) ? saved : 0.5;
 
-  const $ = <T extends HTMLElement>(sel: string) => root?.querySelector<T>(sel) ?? null;
-
-  function bind() {
-    const el = document.querySelector<HTMLElement>('[data-player]');
-    if (!el || el === root) return;
-    root = el;
-    tracks = JSON.parse(el.dataset.tracks || '[]');
-    order = tracks.map((_, i) => i);
-    if (el.dataset.shuffle) order.sort(() => Math.random() - 0.5);
-    const v = $<HTMLInputElement>('[data-volume]');
-    if (v) {
-      v.value = String(audio.volume);
-      v.addEventListener('input', () => {
-        audio.volume = Number(v.value);
-        localStorage.setItem('bgm-volume', v.value);
-      });
-    }
-    el.addEventListener('click', (e) => {
-      const t = e.target as HTMLElement;
-      if (t.closest('[data-player-close]')) toggle(false);
-      else if (t.closest('[data-play]')) playPause();
-      else if (t.closest('[data-next]')) step(1);
-      else if (t.closest('[data-prev]')) step(-1);
-      else {
-        const b = t.closest<HTMLElement>('[data-track]');
-        if (b) load(order.indexOf(Number(b.dataset.track)), true);
-      }
-    });
-    const seek = $('[data-seek]');
-    seek?.addEventListener('click', (e) => {
-      if (!audio.duration) return;
-      const r = seek.getBoundingClientRect();
-      audio.currentTime = ((e.clientX - r.left) / r.width) * audio.duration;
-    });
-    render();
-  }
-
-  function render() {
-    if (!root) return;
+  const state = (): PlayerState => {
     const t = tracks[order[idx]];
-    const title = $('[data-now-title]');
-    const artist = $('[data-now-artist]');
-    if (t && title && artist) {
-      title.textContent = t.title;
-      artist.textContent = t.artist;
-    }
-    const play = $('[data-play]');
-    if (play) {
-      play.textContent = audio.paused ? '▶' : '❚❚';
-      play.setAttribute('aria-label', audio.paused ? '재생' : '일시정지');
-    }
-    root.querySelectorAll<HTMLElement>('[data-track]').forEach((b) => {
-      b.classList.toggle('on', Number(b.dataset.track) === order[idx]);
-    });
-    root.classList.toggle('playing', !audio.paused);
-  }
+    return {
+      title: failed ? '재생할 수 없는 파일이에요' : t?.title ?? '',
+      artist: failed ? '' : t?.artist ?? '',
+      index: idx,
+      total: tracks.length,
+      playing: !audio.paused,
+      volume: audio.volume,
+    };
+  };
+  const emit = () => onChange(state());
 
   function load(i: number, autoplay: boolean) {
     if (!tracks.length) return;
     idx = (i + order.length) % order.length;
+    failed = false;
     audio.src = tracks[order[idx]].src;
     started = true;
-    if (autoplay) audio.play().catch(() => render());
-    render();
-  }
-  function playPause() {
-    if (!tracks.length) return;
-    if (!started) return load(idx, true);
-    if (audio.paused) audio.play().catch(() => {});
-    else audio.pause();
-  }
-  function step(d: number) {
-    load(idx + d, true);
-  }
-  function toggle(force?: boolean) {
-    bind();
-    if (!root) return;
-    const open = force ?? root.hidden;
-    root.hidden = !open;
-    opts.onOpen(open);
-    // 라디오를 처음 눌렀을 때 바로 재생
-    if (open && !started && tracks.length) load(0, true);
+    if (autoplay) audio.play().catch(() => emit());
+    emit();
   }
 
-  audio.addEventListener('play', () => (render(), opts.onPlaying(true)));
-  audio.addEventListener('pause', () => (render(), opts.onPlaying(false)));
-  audio.addEventListener('ended', () => step(1));
+  audio.addEventListener('play', emit);
+  audio.addEventListener('pause', emit);
+  audio.addEventListener('ended', () => load(idx + 1, true));
   audio.addEventListener('error', () => {
-    const title = $('[data-now-title]');
-    if (title) title.textContent = '재생할 수 없는 파일이에요';
-    opts.onPlaying(false);
+    failed = true;
+    emit();
   });
-  audio.addEventListener('timeupdate', () => {
-    const fill = $('[data-seek-fill]');
-    if (fill) fill.style.width = audio.duration ? `${(audio.currentTime / audio.duration) * 100}%` : '0';
-    const time = $('[data-time]');
-    if (time) time.textContent = fmt(audio.currentTime);
-  });
-
-  document.addEventListener('astro:page-load', bind);
 
   return {
-    toggle,
-    isOpen: () => !!root && !root.hidden,
+    state,
+    emit,
+    /** 라디오를 처음 열었을 때: 아직 안 틀었으면 재생 */
+    start() {
+      if (!started && tracks.length) load(0, true);
+      else emit();
+    },
+    playPause() {
+      if (!tracks.length) return;
+      if (!started) return load(idx, true);
+      if (audio.paused) audio.play().catch(() => {});
+      else audio.pause();
+    },
+    next() {
+      load(idx + 1, true);
+    },
+    prev() {
+      // 3초 넘게 들었으면 처음부터, 아니면 이전 곡
+      if (started && audio.currentTime > 3) {
+        audio.currentTime = 0;
+        return;
+      }
+      load(idx - 1, true);
+    },
+    /** 볼륨 단계 순환. 표시용 문구를 돌려준다 */
+    cycleVolume() {
+      const cur = VOLUMES.findIndex((v) => Math.abs(v - audio.volume) < 0.01);
+      const v = VOLUMES[(cur + 1) % VOLUMES.length];
+      audio.volume = v;
+      localStorage.setItem('bgm-volume', String(v));
+      const n = VOLUMES.indexOf(v) + 1;
+      return `VOLUME  ${'■'.repeat(n)}${'□'.repeat(VOLUMES.length - n)}  ${Math.round(v * 100)}%`;
+    },
   };
 }

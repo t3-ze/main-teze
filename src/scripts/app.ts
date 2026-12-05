@@ -4,7 +4,7 @@
  */
 import { navigate } from 'astro:transitions/client';
 import { createShelfScene, type BoardKey } from './shelf';
-import { createPlayer } from './player';
+import { createPlayer, type Track } from './player';
 import { makeWindow } from './windows';
 
 const w = window as unknown as { __tezeBooted?: boolean };
@@ -16,23 +16,49 @@ if (!w.__tezeBooted) {
 function boot() {
   type Scene = ReturnType<typeof createShelfScene>;
   let scene: Scene | null = null;
-  const player = createPlayer({
-    onOpen: (open) => scene?.setPinned('bgm', open),
-    onPlaying: (on) => scene?.setPlaying(on),
-  });
+  let player: ReturnType<typeof createPlayer> | null = null;
+  let pendingRadio = false;
+
+  const openRadio = () => {
+    if (document.querySelector('main.panel')) {
+      // 게시판 창이 열려 있으면 닫고 나서 라디오로
+      pendingRadio = true;
+      navigate(document.querySelector<HTMLAnchorElement>('[data-close]')!.href);
+      return;
+    }
+    scene?.enterRadio();
+    player?.start();
+  };
 
   function init() {
     const stage = document.getElementById('stage');
     if (!stage || scene || stage.querySelector('canvas')) return;
     try {
+      const tracks: Track[] = JSON.parse(stage.dataset.tracks || '[]');
+      player = createPlayer(tracks, !!stage.dataset.shuffle, (st) => scene?.setRadioState(st));
       scene = createShelfScene(stage, {
         items: JSON.parse(stage.dataset.items || '{}'),
         onSelect: (key) => {
-          if (key === 'bgm') return player.toggle();
+          switch (key) {
+            case 'bgm':
+              return openRadio();
+            case 'radio-play':
+              return player?.playPause();
+            case 'radio-next':
+              return player?.next();
+            case 'radio-prev':
+              return player?.prev();
+            case 'radio-vol':
+              if (player) scene?.radioFlash(player.cycleVolume());
+              return;
+            case 'radio-exit':
+              return scene?.exitRadio();
+          }
           const items = JSON.parse(stage.dataset.items || '{}');
           navigate(items[key].href);
         },
       });
+      player.emit();
     } catch (err) {
       console.error(err);
       stage.innerHTML = '<p style="padding:90px 26px;font:12px monospace">3D를 불러올 수 없어요. 위 메뉴를 이용해주세요.</p>';
@@ -61,9 +87,12 @@ function boot() {
     const panel = document.querySelector<HTMLElement>('main.panel');
     // 창을 옮기거나 키워도 3D는 그대로 (연결선만 따라감)
     if (panel) makeWindow(panel, 'panel');
-    const playerEl = document.querySelector<HTMLElement>('[data-player]');
-    if (playerEl) makeWindow(playerEl, 'player');
     syncPanel();
+    if (pendingRadio && !panel) {
+      pendingRadio = false;
+      scene?.enterRadio();
+      player?.start();
+    }
   });
   window.addEventListener('resize', syncPanel);
 
@@ -93,7 +122,7 @@ function boot() {
     if (e.key !== 'Escape') return;
     const lb = document.querySelector('[data-lightbox].on');
     if (lb) return lb.classList.remove('on');
-    if (player.isOpen()) return player.toggle(false);
+    if (scene?.isRadio()) return scene.exitRadio();
     const close = document.querySelector<HTMLAnchorElement>('[data-close]');
     if (close) navigate(close.href);
   });

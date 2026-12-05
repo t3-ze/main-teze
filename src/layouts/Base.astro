@@ -17,7 +17,12 @@ const siteName = 'teze';
 const fullTitle = title ? `${title} — ${siteName}` : siteName;
 const items = {
   ...Object.fromEntries(Object.entries(BOARDS).map(([k, v]) => [k, { label: v.label, sub: v.en, href: url(v.href) }])),
-  bgm: { label: 'BGM', sub: 'playlist' },
+  bgm: { label: 'BGM', sub: 'radio' },
+  'radio-prev': { label: '이전 곡', sub: 'prev' },
+  'radio-play': { label: '재생 / 일시정지', sub: 'play' },
+  'radio-next': { label: '다음 곡', sub: 'next' },
+  'radio-vol': { label: '볼륨', sub: 'volume' },
+  'radio-exit': { label: '라디오 나가기', sub: 'exit' },
 };
 type Track = { title?: string; artist?: string; file?: string; url?: string };
 const tracks = ((bgm.tracks ?? []) as Track[])
@@ -38,35 +43,9 @@ const tracks = ((bgm.tracks ?? []) as Track[])
     <ClientRouter fallback="swap" />
   </head>
   <body>
-    <div id="stage" transition:persist="stage" data-items={JSON.stringify(items)}></div>
+    <div id="stage" transition:persist="stage" data-items={JSON.stringify(items)} data-tracks={JSON.stringify(tracks)} data-shuffle={bgm.shuffle ? '1' : ''}></div>
     <div id="shelf-overlay" transition:persist="shelf-overlay"></div>
 
-    <aside class="player" data-player hidden transition:persist="player" data-tracks={JSON.stringify(tracks)} data-shuffle={bgm.shuffle ? '1' : ''}>
-      <div class="panel-bar">
-        <span class="sq"></span>
-        <span class="crumbs">{bgm.title || 'radio'} / bgm</span>
-        <button class="close" type="button" data-player-close aria-label="플레이어 닫기">×</button>
-      </div>
-      <div class="player-body">
-        <div class="now">
-          <b data-now-title>{tracks.length ? tracks[0].title : '곡이 없어요'}</b>
-          <small data-now-artist>{tracks.length ? tracks[0].artist : 'Pages CMS → BGM에서 추가'}</small>
-        </div>
-        <div class="seek" data-seek><span data-seek-fill></span></div>
-        <div class="ctrl">
-          <button type="button" data-prev aria-label="이전 곡">⏮</button>
-          <button type="button" data-play aria-label="재생">▶</button>
-          <button type="button" data-next aria-label="다음 곡">⏭</button>
-          <span class="time" data-time>0:00</span>
-          <input type="range" min="0" max="1" step="0.01" value="0.6" data-volume aria-label="볼륨" />
-        </div>
-        <ol class="tracks" data-list>
-          {tracks.map((t, i) => (
-            <li><button type="button" data-track={i}><span>{String(i + 1).padStart(2, '0')}</span>{t.title}{t.artist && <small> — {t.artist}</small>}</button></li>
-          ))}
-        </ol>
-      </div>
-    </aside>
 
     {board && (
       <main class="panel" data-board={board} transition:animate="none">

@@ -10,8 +10,9 @@ import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 
-export type ItemKey = 'about' | 'characters' | 'posts' | 'gallery' | 'bgm';
-export type BoardKey = Exclude<ItemKey, 'bgm'>;
+export type RadioKey = 'radio-prev' | 'radio-play' | 'radio-next' | 'radio-exit' | 'radio-vol';
+export type ItemKey = 'about' | 'characters' | 'posts' | 'gallery' | 'bgm' | RadioKey;
+export type BoardKey = 'about' | 'characters' | 'posts' | 'gallery';
 export interface ItemInfo {
   label: string;
   sub?: string;
@@ -576,41 +577,204 @@ function mug() {
   return o;
 }
 
-function cassetteRadio() {
+/* ---- 라디오 LCD (캔버스 → 1비트 픽셀 글자) ---- */
+export interface RadioState {
+  title: string;
+  artist: string;
+  index: number; // 0부터
+  total: number;
+  playing: boolean;
+  volume: number; // 0~1
+  flash?: string; // 잠깐 띄울 문구 (볼륨 등)
+}
+function createRadioScreen() {
+  const W = 320;
+  const H = 40;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+
+  let state: RadioState = { title: '', artist: '', index: 0, total: 0, playing: false, volume: 0.6 };
+  let flashUntil = 0;
+  let offset = 0;
+  let lastKey = '';
+  const FONT = '600 24px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+  const AREA_X = 40;
+
+  const text = () => {
+    if (!state.total) return 'NO TRACKS  ·  Pages CMS → BGM 에서 곡을 추가하세요';
+    const n = `${String(state.index + 1).padStart(2, '0')}/${String(state.total).padStart(2, '0')}`;
+    return `${n}  ${state.title}${state.artist ? ' — ' + state.artist : ''}`;
+  };
+
+  const draw = (now: number, dt: number) => {
+    const flashing = now < flashUntil && state.flash;
+    const msg = flashing ? state.flash! : text();
+    ctx.font = FONT;
+    const tw = ctx.measureText(msg).width;
+    const areaW = W - AREA_X - 8;
+    const scroll = !flashing && tw > areaW;
+    if (scroll && state.playing) offset += dt * 38;
+    if (!scroll) offset = 0;
+    const gap = 60;
+    const px = Math.floor(offset) % (tw + gap);
+    const key = `${msg}|${scroll ? px : 0}|${state.playing}|${flashing}`;
+    if (key === lastKey) return;
+    lastKey = key;
+
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#000';
+    // 왼쪽 상태 아이콘
+    if (state.playing) {
+      ctx.beginPath();
+      ctx.moveTo(12, 11);
+      ctx.lineTo(26, 20);
+      ctx.lineTo(12, 29);
+      ctx.fill();
+    } else {
+      ctx.fillRect(12, 11, 5, 18);
+      ctx.fillRect(21, 11, 5, 18);
+    }
+    ctx.fillRect(AREA_X - 6, 6, 2, H - 12);
+    // 글자 (영역 밖은 잘라냄)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(AREA_X, 0, areaW, H);
+    ctx.clip();
+    ctx.textBaseline = 'middle';
+    if (scroll) {
+      ctx.fillText(msg, AREA_X - px, H / 2 + 1);
+      ctx.fillText(msg, AREA_X - px + tw + gap, H / 2 + 1);
+    } else ctx.fillText(msg, AREA_X, H / 2 + 1);
+    ctx.restore();
+    // 1비트로 만들기 (안티앨리어싱 제거 → 픽셀 글자)
+    const img = ctx.getImageData(0, 0, W, H);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const v = d[i] < 140 ? 0 : 255;
+      d[i] = d[i + 1] = d[i + 2] = v;
+      d[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    tex.needsUpdate = true;
+  };
+
+  return {
+    mat,
+    aspect: W / H,
+    set(next: RadioState) {
+      if (next.flash && next.flash !== state.flash) flashUntil = performance.now() + 1200;
+      if (next.title !== state.title || next.index !== state.index) offset = 0;
+      state = next;
+      lastKey = '';
+    },
+    flash(msg: string) {
+      state = { ...state, flash: msg };
+      flashUntil = performance.now() + 1200;
+      lastKey = '';
+    },
+    draw,
+  };
+}
+type RadioScreen = ReturnType<typeof createRadioScreen>;
+
+/** 라디오 — BGM. 화면(LCD)에 지금 곡이 흐르고, 윗면 버튼을 직접 누른다 */
+function cassetteRadio(screen: RadioScreen) {
   const o = new THREE.Group();
-  o.add(box(1.7, 0.85, 0.5, 0, 0.425, 0));
+  const BW = 1.7;
+  const BH = 0.95;
+  const BD = 0.5;
+  const fz = BD / 2;
+  o.add(box(BW, BH, BD, 0, BH / 2, 0));
+  // LCD 베젤 + 화면
+  o.add(box(1.38, 0.26, 0.03, 0, 0.76, fz + 0.015));
+  const sh = 0.17;
+  const lcd = new THREE.Mesh(new THREE.PlaneGeometry(sh * screen.aspect * 0.97, sh), screen.mat);
+  lcd.position.set(0, 0.76, fz + 0.031);
+  lcd.raycast = noRaycast;
+  o.add(lcd);
   // 스피커 2개
   for (const s of [-1, 1]) {
-    const sp = cyl(0.27, 0.27, 0.03, 32);
+    const sp = cyl(0.23, 0.23, 0.03, 32);
     sp.rotation.x = Math.PI / 2;
-    sp.position.set(s * 0.55, 0.4, 0.26);
-    const cone = cyl(0.09, 0.09, 0.04, 20);
+    sp.position.set(s * 0.56, 0.33, fz + 0.01);
+    const ring = cyl(0.16, 0.16, 0.035, 28);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(s * 0.56, 0.33, fz + 0.015);
+    const cone = cyl(0.07, 0.07, 0.04, 20);
     cone.rotation.x = Math.PI / 2;
-    cone.position.set(s * 0.55, 0.4, 0.28);
+    cone.position.set(s * 0.56, 0.33, fz + 0.03);
     cone.userData.pulse = true;
-    o.add(sp, cone);
+    o.add(sp, ring, cone);
   }
   // 카세트 창
-  o.add(box(0.5, 0.3, 0.03, 0, 0.42, 0.26));
+  o.add(box(0.44, 0.26, 0.03, 0, 0.34, fz + 0.01));
   for (const s of [-1, 1]) {
-    const reel = cyl(0.05, 0.05, 0.02, 12);
+    const reel = cyl(0.045, 0.045, 0.02, 12);
     reel.rotation.x = Math.PI / 2;
-    reel.position.set(s * 0.12, 0.43, 0.28);
+    reel.position.set(s * 0.1, 0.35, fz + 0.03);
+    reel.userData.spin = true;
     o.add(reel);
   }
-  // 버튼들
-  for (let i = 0; i < 5; i++) o.add(box(0.07, 0.05, 0.12, -0.16 + i * 0.08, 0.875, 0.12));
+  // 윗면 버튼 (각각 클릭 가능)
+  const btn = (key: string, x: number, icon: (g: THREE.Group) => void) => {
+    const g = new THREE.Group();
+    g.userData.board = key;
+    g.position.set(x, BH, 0.08);
+    g.add(box(0.15, 0.06, 0.2, 0, 0.03, 0));
+    icon(g);
+    o.add(g);
+  };
+  const tri = (g: THREE.Group, x: number, dir: number) => {
+    const t = new THREE.Shape();
+    t.moveTo(-0.022 * dir, -0.03);
+    t.lineTo(0.026 * dir, 0);
+    t.lineTo(-0.022 * dir, 0.03);
+    t.lineTo(-0.022 * dir, -0.03);
+    const m = part(new THREE.ShapeGeometry(t), { ink: true, cast: false });
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, 0.062, 0.02);
+    g.add(m);
+  };
+  const bar = (g: THREE.Group, x: number) => g.add(box(0.012, 0.002, 0.06, x, 0.062, 0.02, { ink: true, cast: false }));
+  btn('radio-prev', -0.62, (g) => (tri(g, 0.012, -1), tri(g, -0.03, -1)));
+  btn('radio-play', -0.44, (g) => (tri(g, -0.03, 1), bar(g, 0.022), bar(g, 0.042)));
+  btn('radio-next', -0.26, (g) => (tri(g, -0.012, 1), tri(g, 0.03, 1)));
+  btn('radio-exit', -0.08, (g) => {
+    // ⏏ 모양 (뒤쪽을 향한 삼각형 + 막대)
+    const t = new THREE.Shape();
+    t.moveTo(-0.032, -0.004);
+    t.lineTo(0.032, -0.004);
+    t.lineTo(0, 0.034);
+    t.lineTo(-0.032, -0.004);
+    const m = part(new THREE.ShapeGeometry(t), { ink: true, cast: false });
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(0, 0.062, 0.01);
+    g.add(m, box(0.064, 0.002, 0.012, 0, 0.062, 0.035, { ink: true, cast: false }));
+  });
+  // 볼륨 다이얼
+  const vol = new THREE.Group();
+  vol.userData.board = 'radio-vol';
+  vol.position.set(0.5, BH, 0.06);
+  const knob = cyl(0.1, 0.1, 0.08, 28);
+  knob.position.y = 0.04;
+  const mark = box(0.016, 0.004, 0.08, 0, 0.083, 0.04, { ink: true, cast: false });
+  vol.add(knob, mark);
+  o.add(vol);
   // 손잡이
-  o.add(rod(V(-0.6, 0.85, 0), V(-0.6, 1.05, 0), 0.025));
-  o.add(rod(V(0.6, 0.85, 0), V(0.6, 1.05, 0), 0.025));
-  o.add(rod(V(-0.6, 1.05, 0), V(0.6, 1.05, 0), 0.03));
+  o.add(rod(V(-0.72, BH, -0.12), V(-0.72, BH + 0.24, -0.12), 0.025));
+  o.add(rod(V(0.25, BH, -0.12), V(0.25, BH + 0.24, -0.12), 0.025));
+  o.add(rod(V(-0.72, BH + 0.24, -0.12), V(0.25, BH + 0.24, -0.12), 0.03));
   // 안테나
-  o.add(rod(V(0.75, 0.85, -0.18), V(1.05, 1.9, -0.25), 0.012));
-  // 다이얼
-  const dial = cyl(0.06, 0.06, 0.06, 16);
-  dial.rotation.x = Math.PI / 2;
-  dial.position.set(0.0, 0.72, 0.26);
-  o.add(dial);
+  o.add(rod(V(0.75, BH, -0.18), V(1.05, BH + 1.05, -0.25), 0.012));
   return o;
 }
 
@@ -855,7 +1019,16 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   // 맨 위
   addItem(at(globeLamp(), xL + 0.9, top(3), -0.1));
   addItem(at(vasePlant(), 2.6, top(3), 0.1));
-  addItem(at(cassetteRadio(), 0.55, top(3), 0.2, 0.05), 'bgm');
+  const radioScreen = createRadioScreen();
+  const radio = addItem(at(cassetteRadio(radioScreen), 0.55, top(3), 0.2, 0.05), 'bgm');
+  // 라디오 버튼들도 클릭 대상으로 등록 (라디오보다 뒤에 둬야 반전 표시가 덮어써짐)
+  radio.traverse((c) => {
+    if (c !== radio && c.userData.board) {
+      c.userData.baseY = c.position.y;
+      c.userData.lift = 0;
+      clickable.push(c as THREE.Group);
+    }
+  });
 
   /* 접지 그림자 */
   const contactGeo = new THREE.PlaneGeometry(1, 1);
@@ -980,6 +1153,8 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   let active: THREE.Group | null = null;
   const pinned = new Set<ItemKey>();
   let playing = false;
+  let radioMode = false;
+  let radioSaved: { p: THREE.Vector3; t: THREE.Vector3 } | null = null;
   let downAt: { x: number; y: number; t: number } | null = null;
 
   const pickables: THREE.Object3D[] = [];
@@ -1001,7 +1176,10 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     ndc.y = -((cy - rect.top) / rect.height) * 2 + 1;
     ray.setFromCamera(ndc, camera);
     const hit = ray.intersectObjects(pickables, false)[0];
-    return hit ? itemOf(hit.object) : null;
+    let obj = hit ? itemOf(hit.object) : null;
+    if (obj && keyOf(obj).startsWith('radio-') && !radioMode) obj = radio; // 평소엔 라디오 전체
+    if (obj === radio && radioMode) obj = null; // 라디오 모드에선 버튼만
+    return obj;
   };
 
   const refreshStyles = () => {
@@ -1127,6 +1305,14 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     const obj = pick(e.clientX, e.clientY);
     if (!obj) {
       if (e.pointerType !== 'mouse') setHover(null);
+      // 라디오 모드에서 라디오 밖을 누르면 나가기
+      if (radioMode && !hitsRadio(e.clientX, e.clientY)) exitRadio();
+      return;
+    }
+    if (keyOf(obj).startsWith('radio-')) {
+      // 버튼 누르는 모션
+      obj.userData.press = 0.18;
+      opts.onSelect(keyOf(obj));
       return;
     }
     if (e.pointerType !== 'mouse' && hovered !== obj) {
@@ -1166,12 +1352,64 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   // 사용자가 직접 돌리면 이동 중단
   controls.addEventListener('start', () => (fly = null));
 
+  /* 라디오 모드: 라디오 정면으로 확대 */
+  const hitsRadio = (cx: number, cy: number) => {
+    const rect = renderer.domElement.getBoundingClientRect();
+    ndc.x = ((cx - rect.left) / rect.width) * 2 - 1;
+    ndc.y = -((cy - rect.top) / rect.height) * 2 + 1;
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects(pickables, false)[0];
+    let o: THREE.Object3D | null = hit?.object ?? null;
+    while (o) {
+      if (o === radio) return true;
+      o = o.parent;
+    }
+    return false;
+  };
+  const radioView = () => {
+    radio.updateMatrixWorld(true);
+    const center = new THREE.Vector3(0, 0.6, 0.25);
+    radio.localToWorld(center);
+    center.y -= radio.userData.lift ?? 0;
+    const front = new THREE.Vector3(0, 0, 1).applyQuaternion(radio.getWorldQuaternion(new THREE.Quaternion()));
+    const fov = THREE.MathUtils.degToRad(camera.fov);
+    const aspect = width / height;
+    const t = Math.tan(fov / 2);
+    const dist = Math.max(1.9 / (0.62 * 2 * t * aspect), 1.25 / (0.5 * 2 * t), 3);
+    const el = 0.32;
+    const dir = front.clone().multiplyScalar(Math.cos(el)).add(new THREE.Vector3(0, Math.sin(el), 0)).normalize();
+    return { p: center.clone().add(dir.multiplyScalar(dist)), t: center };
+  };
+  const enterRadio = () => {
+    if (radioMode) return;
+    radioSaved = fly
+      ? { p: fly.toP.clone(), t: fly.toT.clone() } // 이동 중이면 도착할 시점을 기억
+      : intro < 1
+        ? { p: introTo.clone(), t: TARGET.clone() }
+        : { p: camera.position.clone(), t: controls.target.clone() };
+    radioMode = true;
+    setHover(null);
+    const v = radioView();
+    flyTo(v.p, v.t);
+    refreshStyles();
+  };
+  const exitRadio = (flyBack = true) => {
+    if (!radioMode) return;
+    radioMode = false;
+    if (flyBack && radioSaved) flyTo(radioSaved.p, radioSaved.t);
+    radioSaved = null;
+    setHover(null);
+    refreshStyles();
+  };
+
   /* 루프 */
   const clock = new THREE.Clock();
   let raf = 0;
   let time = 0;
   const pulses: THREE.Object3D[] = [];
   world.traverse((c) => c.userData.pulse && pulses.push(c));
+  const reels: THREE.Object3D[] = [];
+  world.traverse((c) => c.userData.spin && reels.push(c));
   const tick = () => {
     raf = requestAnimationFrame(tick);
     const dt = Math.min(clock.getDelta(), 0.05);
@@ -1210,10 +1448,17 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     else camera.clearViewOffset();
     // hover 살짝 들어올리기
     for (const c of clickable) {
-      const goal = c === hovered ? 0.08 : 0;
-      c.userData.lift += (goal - c.userData.lift) * Math.min(1, dt * 12);
+      const isBtn = keyOf(c).startsWith('radio-');
+      if (c.userData.press > 0) c.userData.press -= dt;
+      let goal = c === hovered ? (isBtn ? 0.015 : 0.08) : 0;
+      if (c.userData.press > 0) goal = -0.035;
+      if (c === radio && radioMode) goal = 0;
+      c.userData.lift += (goal - c.userData.lift) * Math.min(1, dt * (isBtn ? 25 : 12));
       c.position.y = c.userData.baseY + c.userData.lift;
     }
+    // 라디오 화면 + 카세트 릴
+    radioScreen.draw(performance.now(), dt);
+    if (playing) for (const r of reels) r.rotation.y += dt * 4;
     // 음악 재생 중: 스피커가 둥둥
     pulses.forEach((p, i) => {
       const k = playing ? 1 + 0.35 * Math.max(0, Math.sin(time * 9 + i * 1.7)) : 1;
@@ -1233,7 +1478,12 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
       panelOffsetTarget.set(panelW / 2, panelH / 2);
       if (next !== active) {
         if (next) {
-          if (!active)
+          if (!active && radioMode) {
+            // 라디오를 보던 중 게시판을 열면, 닫을 때 라디오 이전 시점으로
+            saved = radioSaved;
+            radioMode = false;
+            radioSaved = null;
+          } else if (!active)
             saved = intro < 1
               ? { p: introTo.clone(), t: TARGET.clone() } // 첫 로딩 중이면 기본 시점으로 복귀
               : { p: camera.position.clone(), t: controls.target.clone() };
@@ -1276,6 +1526,17 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     setPlaying(on: boolean) {
       playing = on;
     },
+    /** 라디오 화면 내용 */
+    setRadioState(st: RadioState) {
+      playing = st.playing;
+      radioScreen.set(st);
+    },
+    radioFlash(msg: string) {
+      radioScreen.flash(msg);
+    },
+    enterRadio,
+    exitRadio,
+    isRadio: () => radioMode,
     resetView() {
       intro = 0;
       introFrom.copy(camera.position);
