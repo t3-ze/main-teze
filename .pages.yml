@@ -149,3 +149,75 @@ content:
           - { name: artist, label: 아티스트, type: string }
           - { name: file, label: 음악 파일, type: file, options: { media: audio } }
           - { name: url, label: 외부 주소 (유튜브 링크 또는 mp3 주소), type: string }
+
+  # 6. 글꼴
+  - name: fonts
+    label: 글꼴
+    icon: Typography
+    type: file
+    path: src/data/fonts.json
+    fields:
+      - name: body
+        label: 본문 글꼴
+        type: select
+        default: pretendard
+        options:
+          values:
+            - { value: pretendard, label: Pretendard }
+            - { value: noto-sans, label: Noto Sans KR }
+            - { value: ibm-plex, label: IBM Plex Sans KR }
+            - { value: gowun-dodum, label: 고운돋움 }
+            - { value: noto-serif, label: Noto Serif KR (명조) }
+            - { value: nanum-myeongjo, label: 나눔명조 }
+            - { value: gowun-batang, label: 고운바탕 }
+            - { value: galmuri, label: 갈무리11 (픽셀) }
+            - { value: neodgm, label: Neo둥근모 (픽셀) }
+            - { value: jetbrains-mono, label: JetBrains Mono (고정폭) }
+            - { value: mono, label: 기기 기본 고정폭 }
+            - { value: custom, label: 직접 넣은 글꼴 (아래 칸) }
+      - name: heading
+        label: 제목 글꼴
+        type: select
+        default: same
+        options:
+          values:
+            - { value: same, label: 본문과 같게 }
+            - { value: pretendard, label: Pretendard }
+            - { value: noto-sans, label: Noto Sans KR }
+            - { value: ibm-plex, label: IBM Plex Sans KR }
+            - { value: gowun-dodum, label: 고운돋움 }
+            - { value: noto-serif, label: Noto Serif KR (명조) }
+            - { value: nanum-myeongjo, label: 나눔명조 }
+            - { value: gowun-batang, label: 고운바탕 }
+            - { value: galmuri, label: 갈무리11 (픽셀) }
+            - { value: neodgm, label: Neo둥근모 (픽셀) }
+            - { value: jetbrains-mono, label: JetBrains Mono (고정폭) }
+            - { value: mono, label: 기기 기본 고정폭 }
+            - { value: custom, label: 직접 넣은 글꼴 (아래 칸) }
+      - name: ui
+        label: 작은 라벨 글꼴 (창 제목줄·날짜·태그)
+        type: select
+        default: mono
+        options:
+          values:
+            - { value: pretendard, label: Pretendard }
+            - { value: noto-sans, label: Noto Sans KR }
+            - { value: ibm-plex, label: IBM Plex Sans KR }
+            - { value: gowun-dodum, label: 고운돋움 }
+            - { value: noto-serif, label: Noto Serif KR (명조) }
+            - { value: nanum-myeongjo, label: 나눔명조 }
+            - { value: gowun-batang, label: 고운바탕 }
+            - { value: galmuri, label: 갈무리11 (픽셀) }
+            - { value: neodgm, label: Neo둥근모 (픽셀) }
+            - { value: jetbrains-mono, label: JetBrains Mono (고정폭) }
+            - { value: mono, label: 기기 기본 고정폭 }
+            - { value: custom, label: 직접 넣은 글꼴 (아래 칸) }
+      - { name: size, label: 본문 글자 크기 (px, 11~20), type: number, default: 14 }
+      - name: custom_name
+        label: 직접 넣을 글꼴 이름
+        description: "font-family 이름 그대로 (예: GmarketSansMedium). 위에서 '직접 넣은 글꼴'을 고르면 쓰여요"
+        type: string
+      - name: custom_css
+        label: 직접 넣을 글꼴 CSS
+        description: "웹폰트 CSS 주소(https://...) 또는 눈누에서 복사한 @font-face 코드를 붙여넣으세요"
+        type: text

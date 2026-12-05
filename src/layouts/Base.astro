@@ -4,6 +4,8 @@ import '../styles/global.css';
 import { BOARDS, type BoardKey } from '../lib/boards';
 import { url } from '../lib/url';
 import bgm from '../data/bgm.json';
+import fontSettings from '../data/fonts.json';
+import { resolveFonts } from '../lib/fonts';
 
 interface Crumb { label: string; href?: string }
 interface Props {
@@ -13,6 +15,7 @@ interface Props {
   crumbs?: Crumb[];
 }
 const { title, description = 'AI 채팅 캐릭터 · 이미지 · 비하인드 아카이브', board, crumbs = [] } = Astro.props;
+const fonts = resolveFonts(fontSettings);
 const siteName = 'teze';
 const fullTitle = title ? `${title} — ${siteName}` : siteName;
 const items = {
@@ -39,7 +42,9 @@ const tracks = ((bgm.tracks ?? []) as Track[])
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <link rel="icon" href={url('/favicon.svg')} type="image/svg+xml" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+    {fonts.links.map((href) => <link rel="stylesheet" href={href} />)}
+    {fonts.inlineCss && <style is:inline set:html={fonts.inlineCss}></style>}
+    <style is:inline set:html={fonts.vars}></style>
     <ClientRouter fallback="swap" />
   </head>
   <body>
