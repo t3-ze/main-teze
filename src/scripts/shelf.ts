@@ -964,6 +964,7 @@ function magnifier() {
 /* 스노우볼 (다크/라이트 스위치). 유리는 투명 + 카메라를 향한 원 테두리 */
 const GLOBE_R = 0.48;
 const GLOBE_Y = 0.76; // 유리구 중심 높이
+const GLOBE_SCALE = 1.4; // 선반 위 크기
 const glassMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
 function snowGlobe() {
   const o = new THREE.Group();
@@ -1334,7 +1335,8 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   addItem(at(mug(), 3.05, 8.75 + 0.09, 0.2));
 
   // 맨 위
-  const lampObj = addItem(at(snowGlobe(), xL + 1.05, top(3), -0.1), 'lamp');
+  const lampObj = addItem(at(snowGlobe(), xL + 1.1, top(3), -0.1), 'lamp');
+  lampObj.scale.setScalar(GLOBE_SCALE);
   addItem(at(vasePlant(), 2.6, top(3), 0.1));
   const radioScreen = createRadioScreen();
   const radio = addItem(at(cassetteRadio(radioScreen), 0.55, top(3), 0.2, 0.05), 'bgm');
@@ -1949,7 +1951,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     lampGlobe.getWorldPosition(u.uLampPos.value);
     rays.position.copy(u.uLampPos.value);
     rays.quaternion.copy(camera.quaternion);
-    const rk = u.uLampOn.value * (1 + 0.05 * Math.sin(time * 3));
+    const rk = u.uLampOn.value * GLOBE_SCALE * (1 + 0.05 * Math.sin(time * 3));
     rays.scale.setScalar(Math.max(0.001, rk));
     rays.visible = u.uLampOn.value > 0.03;
     rays.material = u.uNight.value > 0.5 ? lineWhite : lineBlack; // 검은 밤 배경에선 흰 빛줄기
