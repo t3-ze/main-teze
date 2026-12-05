@@ -147,4 +147,4 @@ content:
           - { name: title, label: 제목, type: string, required: true }
           - { name: artist, label: 아티스트, type: string }
           - { name: file, label: 음악 파일, type: file, options: { media: audio } }
-          - { name: url, label: 외부 주소, type: string }
+          - { name: url, label: 외부 주소 (유튜브 링크 또는 mp3 주소), type: string }
