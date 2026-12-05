@@ -1474,6 +1474,9 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   let nightTarget = isNight() ? 1 : 0;
   let lampTarget = nightTarget;
   ditherUniforms.uNight.value = nightTarget;
+  // 밤에는 이름표/연결선이 검은 배경에서도 보이게 (CSS)
+  const markNight = () => document.documentElement.classList.toggle('night', nightTarget === 1);
+  markNight();
   ditherUniforms.uLampOn.value = lampTarget;
   let nightCheck = 0;
   // 불빛 줄기 (항상 카메라를 향하는 짧은 선들)
@@ -1494,7 +1497,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     return l;
   })();
   world.add(rays);
-  // 밤 배경 (선반 뒤 전체를 덮는 어두운 디더링)
+  // 밤 배경 (선반 뒤 전체를 덮는 검은 배경)
   const backdrop = new THREE.Mesh(
     new THREE.SphereGeometry(140, 32, 16),
     new THREE.ShaderMaterial({
@@ -1506,7 +1509,8 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
         ${DITHER_GLSL}
         uniform float uNight;
         void main() {
-          if (uNight * 0.42 <= ditherTh()) discard;
+          // 바뀌는 동안만 디더링으로 번지고, 밤이 되면 완전한 검은색
+          if (uNight <= ditherTh()) discard;
           gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
         }`,
     }),
@@ -1548,7 +1552,10 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     if (nightCheck > 60) {
       nightCheck = 0;
       const n = isNight() ? 1 : 0;
-      if (n !== nightTarget) lampTarget = nightTarget = n;
+      if (n !== nightTarget) {
+        lampTarget = nightTarget = n;
+        markNight();
+      }
     }
     const u = ditherUniforms;
     u.uNight.value += (nightTarget - u.uNight.value) * Math.min(1, dt * 3);
@@ -1559,6 +1566,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     const rk = u.uLampOn.value * (1 + 0.05 * Math.sin(time * 3));
     rays.scale.setScalar(Math.max(0.001, rk));
     rays.visible = u.uLampOn.value > 0.03;
+    rays.material = u.uNight.value > 0.5 ? lineWhite : lineBlack; // 검은 밤 배경에선 흰 빛줄기
   };
 
   /* 클로즈업 */

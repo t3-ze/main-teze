@@ -78,6 +78,8 @@ img { max-width: 100%; display: block; }
 .shelf-link circle, .shelf-link rect { fill: var(--ink); }
 .shelf-link.draw polyline { stroke-dasharray: 2000; stroke-dashoffset: 2000; animation: link-draw .9s .5s ease-out forwards; }
 @keyframes link-draw { to { stroke-dashoffset: 0; } }
+/* 밤: 검은 배경 위에서도 선이 보이게 흰 테두리 */
+.night .shelf-link, .night .shelf-tag-line { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
 
 /* 창 이동/크기 조절 */
 .panel-bar { cursor: grab; user-select: none; touch-action: none; }
