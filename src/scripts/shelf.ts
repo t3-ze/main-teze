@@ -610,7 +610,7 @@ function createRadioScreen() {
   const AREA_X = 50;
 
   const text = () => {
-    if (!state.total) return '아직 곡이 없어요  ·  Pages CMS → BGM 에서 곡을 추가해 주세요';
+    if (!state.total) return 'NO TRACKS  ·  Pages CMS → BGM 에서 곡을 추가하세요';
     const n = `${String(state.index + 1).padStart(2, '0')}/${String(state.total).padStart(2, '0')}`;
     return `${n}  ${state.title}${state.artist ? ' — ' + state.artist : ''}`;
   };
