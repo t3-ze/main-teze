@@ -11,7 +11,7 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 
 export type RadioKey = 'radio-prev' | 'radio-play' | 'radio-next' | 'radio-exit' | 'radio-vol';
-export type ItemKey = 'about' | 'characters' | 'posts' | 'gallery' | 'bgm' | RadioKey;
+export type ItemKey = 'about' | 'characters' | 'posts' | 'gallery' | 'bgm' | 'lamp' | RadioKey;
 export type BoardKey = 'about' | 'characters' | 'posts' | 'gallery';
 export interface ItemInfo {
   label: string;
@@ -47,7 +47,17 @@ const DITHER_GLSL = /* glsl */ `
 export const ditherUniforms = {
   uPix: { value: 2 },
   uLight: { value: new THREE.Vector3(-0.55, 0.75, 0.55).normalize() }, // 앞-왼쪽-위에서 오는 빛
+  uNight: { value: 0 }, // 0=낮, 1=밤 (전체가 어두운 디더링)
+  uLampOn: { value: 0 }, // 램프 불빛 세기
+  uLampPos: { value: new THREE.Vector3() },
 };
+/** 램프 불빛: 램프 근처일수록 1 */
+const LAMP_GLSL = /* glsl */ `
+  uniform float uNight;
+  uniform float uLampOn;
+  uniform vec3 uLampPos;
+  float lampLit(vec3 w) { return uLampOn * (1.0 - smoothstep(0.8, 7.0, distance(w, uLampPos))); }
+`;
 function makeShadeMaterial(opts: { ao: number; strength: number }) {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
@@ -70,6 +80,7 @@ function makeShadeMaterial(opts: { ao: number; strength: number }) {
       }`,
     fragmentShader: /* glsl */ `
       ${DITHER_GLSL}
+      ${LAMP_GLSL}
       uniform vec3 uLight;
       uniform float uAO;
       uniform float uStrength;
@@ -83,6 +94,9 @@ function makeShadeMaterial(opts: { ao: number; strength: number }) {
         float d = smoothstep(0.45, -0.55, ndl) * uStrength;
         // 선반 안쪽 깊숙한 곳(뒤쪽)은 살짝 어둡게
         d += uAO * smoothstep(0.6, -1.6, vW.z) * 0.22 * step(vW.y, 10.4);
+        // 램프 불빛은 그림자를 옅게, 밤에는 불빛 밖이 어둡게
+        float lit = lampLit(vW);
+        d = d * (1.0 - 0.6 * lit) + uNight * 0.27 * (1.0 - lit);
         if (d > ditherTh()) gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
         else gl_FragColor = vec4(1.0);
       }`,
@@ -380,7 +394,16 @@ function bear() {
   knot.scale.set(1, 1.05, 0.7);
   knot.position.z = 0.025;
   bow.add(knot);
-  o.add(body, belly, head, earL, earR, snout, nose, eyeL, eyeR, armL, armR, legL, legR, bow);
+  // 머리 부품은 목을 축으로 하는 그룹에 (갸웃거리는 반응용)
+  const NECK = 0.86;
+  const headG = new THREE.Group();
+  headG.name = 'bearHead';
+  headG.position.y = NECK;
+  for (const m of [head, earL, earR, snout, nose, eyeL, eyeR]) {
+    m.position.y -= NECK;
+    headG.add(m);
+  }
+  o.add(body, belly, headG, armL, armR, legL, legR, bow);
   return o;
 }
 
@@ -898,6 +921,7 @@ function globeLamp() {
   const o = new THREE.Group();
   const base = lathe([[0, 0], [0.18, 0], [0.18, 0.5], [0.15, 0.58], [0, 0.6]], 28);
   const globe = sphere(0.5);
+  globe.name = 'lampGlobe';
   globe.position.set(0.18, 1.05, 0);
   o.add(base, globe);
   return o;
@@ -968,6 +992,8 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   const HOME = { az: -0.72, el: 0.4 }; // 정면 왼쪽 위에서 내려다보는 기본 투시
 
   const controls = new OrbitControls(camera, renderer.domElement);
+
+  renderer.domElement.style.cursor = 'var(--cur-arrow)'; // OrbitControls가 auto로 덮어쓰는 것 되돌리기
   controls.target.copy(TARGET);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
@@ -1069,7 +1095,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   addItem(at(bikeModel(), 2.45, top(1), 0.1, -0.3));
 
   // 3단
-  addItem(at(bear(), xL + 1.15, top(2), 0.1, 0.35), 'about');
+  const bearObj = addItem(at(bear(), xL + 1.15, top(2), 0.1, 0.35), 'about');
   addItem(at(figures(), 1.7, top(2), 0.2, -0.1), 'characters');
   addItem(at(standingBooks(5, 11, 'left'), 2.9, top(2), -0.4));
   // 매달린 박스의 바닥(보조 선반) 위
@@ -1077,7 +1103,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   addItem(at(mug(), 3.05, 8.75 + 0.09, 0.2));
 
   // 맨 위
-  addItem(at(globeLamp(), xL + 0.9, top(3), -0.1));
+  const lampObj = addItem(at(globeLamp(), xL + 0.9, top(3), -0.1), 'lamp');
   addItem(at(vasePlant(), 2.6, top(3), 0.1));
   const radioScreen = createRadioScreen();
   const radio = addItem(at(cassetteRadio(radioScreen), 0.55, top(3), 0.2, 0.05), 'bgm');
@@ -1253,7 +1279,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     if (obj === hovered) return;
     hovered = obj;
     refreshStyles();
-    renderer.domElement.style.cursor = obj ? 'pointer' : '';
+    renderer.domElement.style.cursor = obj ? 'var(--cur-paw)' : 'var(--cur-arrow)';
     if (obj && !active) {
       const info = opts.items[keyOf(obj)];
       tag.querySelector('b')!.textContent = info.label;
@@ -1372,6 +1398,12 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
       if (radioMode && !hitsRadio(e.clientX, e.clientY)) exitRadio();
       return;
     }
+    if (keyOf(obj) === 'lamp') {
+      // 램프는 켜고 끄기만
+      lampTarget = lampTarget > 0.5 ? 0 : 1;
+      return;
+    }
+    if (keyOf(obj) === 'about') bearReact();
     if (keyOf(obj).startsWith('radio-')) {
       // 버튼 누르는 모션
       obj.userData.press = 0.18;
@@ -1387,6 +1419,147 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     else setHover(null);
     opts.onSelect(keyOf(obj));
   });
+
+
+  /* ---- 곰 반응 · 램프 · 밤 ---- */
+  // 곰: 누르면 고개를 갸웃 + 픽셀 하트가 퐁
+  const bearHead = bearObj.getObjectByName('bearHead')!;
+  let bearT: number | null = null; // 반응 경과 시간 (null = 쉬는 중, 음수 = 대기 중)
+  let bearTilt = 0;
+  const heartTex = (() => {
+    const map = ['.BB...BB.', 'BWWB.BWWB', 'BWWWBWWWB', 'BWWWWWWWB', '.BWWWWWB.', '..BWWWB..', '...BWB...', '....B....'];
+    const c = document.createElement('canvas');
+    c.width = 9;
+    c.height = 8;
+    const g = c.getContext('2d')!;
+    map.forEach((row, y) =>
+      [...row].forEach((ch, x) => {
+        if (ch === '.') return;
+        g.fillStyle = ch === 'B' ? '#000' : '#fff';
+        g.fillRect(x, y, 1, 1);
+      }),
+    );
+    const t = new THREE.CanvasTexture(c);
+    t.magFilter = THREE.NearestFilter;
+    t.minFilter = THREE.NearestFilter;
+    t.generateMipmaps = false;
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const hearts: { s: THREE.Sprite; t: number; vx: number }[] = [];
+  const bearReact = () => {
+    // 아직 클로즈업 전이면 카메라가 다가간 뒤에 반응
+    const delay = active === bearObj ? 0 : 1.0;
+    bearT = -delay;
+    const head = bearHead.getWorldPosition(new THREE.Vector3());
+    const n = 1 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < n; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTex, transparent: true, depthTest: false }));
+      sp.renderOrder = 20;
+      sp.position.copy(head).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.75 + i * 0.15, 0.2));
+      sp.scale.setScalar(0.001);
+      world.add(sp);
+      hearts.push({ s: sp, t: -delay - i * 0.2, vx: (Math.random() - 0.5) * 0.25 });
+    }
+  };
+
+  // 램프: 누르면 켜고 끄기. 밤(19시~6시)에는 저절로 켜지고 주변이 어두워진다
+  const lampGlobe = lampObj.getObjectByName('lampGlobe')!;
+  const isNight = () => {
+    const q = new URLSearchParams(location.search).get('night'); // ?night=1 / ?night=0 로 미리보기
+    if (q === '1' || q === '0') return q === '1';
+    const h = new Date().getHours();
+    return h >= 19 || h < 6;
+  };
+  let nightTarget = isNight() ? 1 : 0;
+  let lampTarget = nightTarget;
+  ditherUniforms.uNight.value = nightTarget;
+  ditherUniforms.uLampOn.value = lampTarget;
+  let nightCheck = 0;
+  // 불빛 줄기 (항상 카메라를 향하는 짧은 선들)
+  const rays = (() => {
+    const pos: number[] = [];
+    const N = 10;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2 + 0.3;
+      const r1 = 0.68;
+      const r2 = i % 2 ? 0.88 : 1.0;
+      pos.push(Math.cos(a) * r1, Math.sin(a) * r1, 0, Math.cos(a) * r2, Math.sin(a) * r2, 0);
+    }
+    const geo = new LineSegmentsGeometry();
+    geo.setPositions(pos);
+    const l = new LineSegments2(geo, lineBlack);
+    l.raycast = noRaycast;
+    l.renderOrder = 5;
+    return l;
+  })();
+  world.add(rays);
+  // 밤 배경 (선반 뒤 전체를 덮는 어두운 디더링)
+  const backdrop = new THREE.Mesh(
+    new THREE.SphereGeometry(140, 32, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: { ...ditherUniforms },
+      vertexShader: /* glsl */ `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */ `
+        ${DITHER_GLSL}
+        uniform float uNight;
+        void main() {
+          if (uNight * 0.42 <= ditherTh()) discard;
+          gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        }`,
+    }),
+  );
+  backdrop.position.y = 6;
+  backdrop.renderOrder = -10;
+  backdrop.raycast = noRaycast;
+  scene.add(backdrop);
+
+  const updateExtras = (dt: number) => {
+    // 곰 고개
+    bearTilt += ((hovered === bearObj ? 0.14 : 0) - bearTilt) * Math.min(1, dt * 8);
+    let wiggle = 0;
+    if (bearT !== null) bearT += dt;
+    if (bearT !== null && bearT >= 0) {
+      wiggle = Math.sin(bearT * 13) * 0.28 * Math.exp(-bearT * 2.6);
+      if (bearT > 2) bearT = null;
+    }
+    bearHead.rotation.z = bearTilt + wiggle;
+    bearHead.rotation.x = wiggle * 0.3;
+    // 하트
+    for (let i = hearts.length - 1; i >= 0; i--) {
+      const h = hearts[i];
+      h.t += dt;
+      if (h.t < 0) continue;
+      const k = Math.min(1, h.t * 7);
+      h.s.scale.set(0.54 * k, 0.48 * k, 1);
+      h.s.position.y += dt * 0.6;
+      h.s.position.x += h.vx * dt;
+      (h.s.material as THREE.SpriteMaterial).opacity = 1 - THREE.MathUtils.smoothstep(h.t, 0.8, 1.5);
+      if (h.t > 1.5) {
+        world.remove(h.s);
+        h.s.material.dispose();
+        hearts.splice(i, 1);
+      }
+    }
+    // 밤 / 램프
+    nightCheck += dt;
+    if (nightCheck > 60) {
+      nightCheck = 0;
+      const n = isNight() ? 1 : 0;
+      if (n !== nightTarget) lampTarget = nightTarget = n;
+    }
+    const u = ditherUniforms;
+    u.uNight.value += (nightTarget - u.uNight.value) * Math.min(1, dt * 3);
+    u.uLampOn.value += (lampTarget - u.uLampOn.value) * Math.min(1, dt * 6);
+    lampGlobe.getWorldPosition(u.uLampPos.value);
+    rays.position.copy(u.uLampPos.value);
+    rays.quaternion.copy(camera.quaternion);
+    const rk = u.uLampOn.value * (1 + 0.05 * Math.sin(time * 3));
+    rays.scale.setScalar(Math.max(0.001, rk));
+    rays.visible = u.uLampOn.value > 0.03;
+  };
 
   /* 클로즈업 */
   let fly: { fromP: THREE.Vector3; fromT: THREE.Vector3; toP: THREE.Vector3; toT: THREE.Vector3; t: number; dur: number } | null = null;
@@ -1477,6 +1650,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     raf = requestAnimationFrame(tick);
     const dt = Math.min(clock.getDelta(), 0.05);
     time += dt;
+    updateExtras(dt);
     // 클로즈업 이동
     if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur);
