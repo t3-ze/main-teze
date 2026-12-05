@@ -1411,8 +1411,8 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   addItem(at(potPlant(0.95), xL + 2.75, top(0), 0.1));
   // 책등에 최신 포스트 제목 → 한 권씩 클릭 대상
   registerParts(addItem(at(standingBooks(8, 3, 'right', opts.books), 1.5, top(0) + 0.09, -0.05)));
-  // 아래 칸 상자 안, 책 옆에서 자는 까만 고양이
-  const catObj = addItem(at(cat(), 3.0, top(0) + 0.09, 0.0, 1.15), 'cat');
+  // 선반 앞 바닥에서 자는 까만 고양이
+  const catObj = addItem(at(cat(), 3.0, 0, 2.3, 1.15), 'cat');
   catObj.scale.setScalar(1.5);
   addItem(at(lyingBooks(), 2.2, top(0) + 1.9, 0.1, 0.15));
 
