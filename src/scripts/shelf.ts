@@ -672,7 +672,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.enablePan = false;
-  controls.minDistance = 9;
+  controls.minDistance = 2.5;
   controls.maxDistance = 70;
   controls.minPolarAngle = 0.15;
   controls.maxPolarAngle = Math.PI / 2 - 0.02;
@@ -789,8 +789,9 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   };
 
   /* 크기 / 카메라 */
-  let panelOffset = 0; // 패널이 열렸을 때 씬을 왼쪽으로 미는 값(px)
-  let panelOffsetTarget = 0;
+  // 패널이 열렸을 때 씬을 옆/위로 미는 값(px)
+  const panelOffset = new THREE.Vector2();
+  const panelOffsetTarget = new THREE.Vector2();
   let width = 1;
   let height = 1;
 
@@ -977,6 +978,33 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     opts.onSelect(keyOf(obj));
   });
 
+  /* 클로즈업 */
+  let fly: { fromP: THREE.Vector3; fromT: THREE.Vector3; toP: THREE.Vector3; toT: THREE.Vector3; t: number; dur: number } | null = null;
+  let saved: { p: THREE.Vector3; t: THREE.Vector3 } | null = null;
+  const flyTo = (toP: THREE.Vector3, toT: THREE.Vector3, dur = 1.1) => {
+    intro = 1;
+    fly = { fromP: camera.position.clone(), fromT: controls.target.clone(), toP, toT, t: 0, dur };
+  };
+  const closeUp = (obj: THREE.Group) => {
+    const b = new THREE.Box3().setFromObject(obj);
+    const center = b.getCenter(new THREE.Vector3());
+    center.y -= obj.userData.lift ?? 0;
+    const size = b.getSize(new THREE.Vector3()).length();
+    const fov = THREE.MathUtils.degToRad(camera.fov);
+    const aspect = Math.max(0.6, Math.min(1.6, (width - panelOffsetTarget.x * 2) / Math.max(1, height - panelOffsetTarget.y * 2)));
+    const dist = Math.max(3.2, (size * 0.95) / Math.tan(fov / 2) / Math.min(1, aspect));
+    const az = -0.32;
+    const el = 0.2;
+    const pos = new THREE.Vector3(
+      center.x + dist * Math.cos(el) * Math.sin(az),
+      center.y + dist * Math.sin(el),
+      center.z + dist * Math.cos(el) * Math.cos(az),
+    );
+    flyTo(pos, center);
+  };
+  // 사용자가 직접 돌리면 이동 중단
+  controls.addEventListener('start', () => (fly = null));
+
   /* 루프 */
   const clock = new THREE.Clock();
   let raf = 0;
@@ -987,6 +1015,27 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     raf = requestAnimationFrame(tick);
     const dt = Math.min(clock.getDelta(), 0.05);
     time += dt;
+    // 클로즈업 이동
+    if (fly) {
+      fly.t = Math.min(1, fly.t + dt / fly.dur);
+      const k = fly.t < 0.5 ? 4 * fly.t ** 3 : 1 - Math.pow(-2 * fly.t + 2, 3) / 2;
+      controls.target.lerpVectors(fly.fromT, fly.toT, k);
+      // 타깃 기준 구면 보간 (선반을 뚫고 지나가지 않게)
+      const a = fly.fromP.clone().sub(fly.fromT);
+      const b = fly.toP.clone().sub(fly.toT);
+      const sa = new THREE.Spherical().setFromVector3(a);
+      const sb = new THREE.Spherical().setFromVector3(b);
+      let dTheta = sb.theta - sa.theta;
+      if (dTheta > Math.PI) dTheta -= Math.PI * 2;
+      if (dTheta < -Math.PI) dTheta += Math.PI * 2;
+      const sp = new THREE.Spherical(
+        THREE.MathUtils.lerp(sa.radius, sb.radius, k),
+        THREE.MathUtils.lerp(sa.phi, sb.phi, k),
+        sa.theta + dTheta * k,
+      );
+      camera.position.setFromSpherical(sp).add(controls.target);
+      if (fly.t >= 1) fly = null;
+    }
     if (intro < 1) {
       intro = Math.min(1, intro + dt / 1.6);
       const k = 1 - Math.pow(1 - intro, 3);
@@ -995,8 +1044,8 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
       camera.position.copy(p);
     }
     // 패널 오프셋
-    panelOffset += (panelOffsetTarget - panelOffset) * Math.min(1, dt * 7);
-    if (Math.abs(panelOffset) > 0.5) camera.setViewOffset(width, height, panelOffset, 0, width, height);
+    panelOffset.lerp(panelOffsetTarget, Math.min(1, dt * 7));
+    if (panelOffset.length() > 0.5) camera.setViewOffset(width, height, panelOffset.x, panelOffset.y, width, height);
     else camera.clearViewOffset();
     // hover 살짝 들어올리기
     for (const c of clickable) {
@@ -1017,10 +1066,23 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
 
   return {
     /** 현재 열린 게시판 표시 + 패널 폭만큼 씬을 옆으로 밀기 */
-    setActive(board: BoardKey | null, panelWidth = 0) {
-      active = board ? clickable.find((c) => c.userData.board === board) ?? null : null;
+    setActive(board: BoardKey | null, panelW = 0, panelH = 0) {
+      const next = board ? clickable.find((c) => c.userData.board === board) ?? null : null;
+      panelOffsetTarget.set(panelW / 2, panelH / 2);
+      if (next !== active) {
+        if (next) {
+          if (!active)
+            saved = intro < 1
+              ? { p: introTo.clone(), t: TARGET.clone() } // 첫 로딩 중이면 기본 시점으로 복귀
+              : { p: camera.position.clone(), t: controls.target.clone() };
+          closeUp(next);
+        } else if (saved) {
+          flyTo(saved.p, saved.t);
+          saved = null;
+        }
+      }
+      active = next;
       refreshStyles();
-      panelOffsetTarget = panelWidth / 2;
     },
     /** 게시판 외에 계속 선택 상태로 둘 물건 (예: 플레이어가 열린 라디오) */
     setPinned(key: ItemKey, on: boolean) {
