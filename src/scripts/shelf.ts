@@ -10,14 +10,15 @@ import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 
-export type BoardKey = 'about' | 'characters' | 'posts' | 'gallery';
-export interface BoardInfo {
+export type ItemKey = 'about' | 'characters' | 'posts' | 'gallery' | 'bgm';
+export type BoardKey = Exclude<ItemKey, 'bgm'>;
+export interface ItemInfo {
   label: string;
-  href: string;
+  sub?: string;
 }
 export interface ShelfOptions {
-  boards: Record<BoardKey, BoardInfo>;
-  onNavigate: (href: string) => void;
+  items: Record<ItemKey, ItemInfo>;
+  onSelect: (key: ItemKey) => void;
 }
 
 /* ------------------------------------------------------------------ */
@@ -160,7 +161,7 @@ function roundedFrame(x: number, y: number, w: number, h: number, depth: number,
   shape.holes.push(hole);
   const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 10 });
   geo.translate(0, 0, -depth / 2);
-  return part(geo, { threshold: 30 });
+  return part(geo, { threshold: 30, outline: true });
 }
 
 function leafShape(len: number, wid: number) {
@@ -510,6 +511,7 @@ function cassetteRadio() {
     const cone = cyl(0.09, 0.09, 0.04, 20);
     cone.rotation.x = Math.PI / 2;
     cone.position.set(s * 0.55, 0.4, 0.28);
+    cone.userData.pulse = true;
     o.add(sp, cone);
   }
   // 카세트 창
@@ -736,7 +738,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   world.add(buildShelf());
 
   const clickable: THREE.Group[] = [];
-  const addItem = (obj: THREE.Group, board?: BoardKey) => {
+  const addItem = (obj: THREE.Group, board?: ItemKey) => {
     world.add(obj);
     if (board) {
       obj.userData.board = board;
@@ -754,7 +756,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   addItem(at(pictureFrame(), xL + 0.85, top(0) + 0.58, -0.6, 0.15));
   addItem(at(potPlant(0.95), xL + 2.75, top(0), 0.1));
   addItem(at(standingBooks(9, 3), 0.45, top(0) + 0.09, -0.05));
-  addItem(at(cassetteRadio(), 2.1, top(0) + 1.9, 0.15, -0.08));
+  addItem(at(lyingBooks(), 2.2, top(0) + 1.9, 0.1, 0.15));
 
   // 2단
   addItem(at(openBook(), xL + 1.35, top(1), 0.25, 0.12), 'posts');
@@ -773,7 +775,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   // 맨 위
   addItem(at(globeLamp(), xL + 0.9, top(3), -0.1));
   addItem(at(vasePlant(), 2.6, top(3), 0.1));
-  addItem(at(lyingBooks(), 0.7, top(3), 0.1, -0.2));
+  addItem(at(cassetteRadio(), 0.55, top(3), 0.2, 0.05), 'bgm');
 
   /* 재질 교체 (hover 반전) */
   const setInverted = (obj: THREE.Object3D, on: boolean) => {
@@ -840,30 +842,41 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   ro.observe(container);
 
   /* 포인터 */
-  const tip = document.createElement('div');
-  tip.className = 'shelf-tip';
-  tip.setAttribute('aria-hidden', 'true');
-  document.body.appendChild(tip);
+  // 연결선 이름표 (오브젝트 → 꺾인 선 → 라벨 박스)
+  const NS = 'http://www.w3.org/2000/svg';
+  const tagSvg = document.createElementNS(NS, 'svg');
+  tagSvg.classList.add('shelf-tag-line');
+  tagSvg.setAttribute('aria-hidden', 'true');
+  const tagPath = document.createElementNS(NS, 'polyline');
+  const tagDot = document.createElementNS(NS, 'circle');
+  tagDot.setAttribute('r', '3');
+  tagSvg.append(tagPath, tagDot);
+  const tag = document.createElement('div');
+  tag.className = 'shelf-tag';
+  tag.setAttribute('aria-hidden', 'true');
+  tag.innerHTML = '<b></b><small></small>';
+  document.body.append(tagSvg, tag);
 
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   let hovered: THREE.Group | null = null;
   let active: THREE.Group | null = null;
+  const pinned = new Set<ItemKey>();
+  let playing = false;
   let downAt: { x: number; y: number; t: number } | null = null;
-  let pointerInside = false;
-  let lastPointer = { x: 0, y: 0 };
 
   const pickables: THREE.Object3D[] = [];
   world.traverse((c) => {
     if ((c as THREE.Mesh).isMesh && c.userData.isPart) pickables.push(c);
   });
-  const boardOf = (o: THREE.Object3D | null): THREE.Group | null => {
+  const itemOf = (o: THREE.Object3D | null): THREE.Group | null => {
     while (o) {
       if (o.userData.board) return o as THREE.Group;
       o = o.parent;
     }
     return null;
   };
+  const keyOf = (o: THREE.Group) => o.userData.board as ItemKey;
 
   const pick = (cx: number, cy: number) => {
     const rect = renderer.domElement.getBoundingClientRect();
@@ -871,11 +884,11 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     ndc.y = -((cy - rect.top) / rect.height) * 2 + 1;
     ray.setFromCamera(ndc, camera);
     const hit = ray.intersectObjects(pickables, false)[0];
-    return hit ? boardOf(hit.object) : null;
+    return hit ? itemOf(hit.object) : null;
   };
 
   const refreshStyles = () => {
-    for (const c of clickable) setInverted(c, c === hovered || c === active);
+    for (const c of clickable) setInverted(c, c === hovered || c === active || pinned.has(keyOf(c)));
   };
 
   const setHover = (obj: THREE.Group | null) => {
@@ -884,29 +897,62 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     refreshStyles();
     renderer.domElement.style.cursor = obj ? 'pointer' : '';
     if (obj) {
-      const info = opts.boards[obj.userData.board as BoardKey];
-      tip.textContent = info.label;
-      tip.classList.add('on');
-    } else tip.classList.remove('on');
+      const info = opts.items[keyOf(obj)];
+      tag.querySelector('b')!.textContent = info.label;
+      tag.querySelector('small')!.textContent = info.sub ?? '';
+      // 다시 그려지는 애니메이션
+      tag.classList.remove('on');
+      tagSvg.classList.remove('on');
+      void tag.offsetWidth;
+      placeTag();
+      tag.classList.add('on');
+      tagSvg.classList.add('on');
+    } else {
+      tag.classList.remove('on');
+      tagSvg.classList.remove('on');
+    }
   };
 
-  const moveTip = (x: number, y: number) => {
-    tip.style.transform = `translate(${x + 14}px, ${y + 16}px)`;
+  const box3 = new THREE.Box3();
+  const corner = new THREE.Vector3();
+  const placeTag = () => {
+    if (!hovered) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    box3.setFromObject(hovered);
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      corner.set(i & 1 ? box3.max.x : box3.min.x, i & 2 ? box3.max.y : box3.min.y, i & 4 ? box3.max.z : box3.min.z);
+      corner.project(camera);
+      const x = rect.left + ((corner.x + 1) / 2) * rect.width;
+      const y = rect.top + ((1 - corner.y) / 2) * rect.height;
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    }
+    const tw = tag.offsetWidth;
+    const th = tag.offsetHeight;
+    const vw = window.innerWidth;
+    // 기본: 오른쪽 위로 뻗기. 화면 밖이면 왼쪽으로 뒤집기
+    let dir = 1;
+    const ax0 = minX + (maxX - minX) * 0.82;
+    if (ax0 + 46 + tw - 24 > vw - 12) dir = -1;
+    const ax = dir > 0 ? ax0 : minX + (maxX - minX) * 0.18;
+    const ay = minY + (maxY - minY) * 0.55;
+    const bx = ax + dir * 46;
+    const by = ay - 14;
+    const boxBottom = Math.max(th + 12, Math.min(minY - 8, by - 34));
+    const cy = boxBottom;
+    const left = dir > 0 ? bx - 24 : bx - tw + 24;
+    tag.style.transform = `translate(${Math.round(left)}px, ${Math.round(boxBottom - th)}px)`;
+    tagPath.setAttribute('points', `${ax},${ay} ${bx},${by} ${bx},${cy}`);
+    tagDot.setAttribute('cx', String(ax));
+    tagDot.setAttribute('cy', String(ay));
   };
 
   const el = renderer.domElement;
   el.addEventListener('pointermove', (e) => {
-    pointerInside = true;
-    lastPointer = { x: e.clientX, y: e.clientY };
-    if (e.pointerType === 'mouse') {
-      setHover(pick(e.clientX, e.clientY));
-      moveTip(e.clientX, e.clientY);
-    }
+    if (e.pointerType === 'mouse') setHover(pick(e.clientX, e.clientY));
   });
-  el.addEventListener('pointerleave', () => {
-    pointerInside = false;
-    setHover(null);
-  });
+  el.addEventListener('pointerleave', () => setHover(null));
   el.addEventListener('pointerdown', (e) => {
     downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
   });
@@ -917,31 +963,33 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     downAt = null;
     if (moved > 6 || dt > 600) return; // 드래그(회전)였음
     const obj = pick(e.clientX, e.clientY);
-    if (!obj) return;
-    if (e.pointerType !== 'mouse' && hovered !== obj) {
-      // 터치: 첫 탭은 미리보기, 두 번째 탭에 이동
-      setHover(obj);
-      moveTip(e.clientX - 40, e.clientY - 70);
+    if (!obj) {
+      if (e.pointerType !== 'mouse') setHover(null);
       return;
     }
-    const info = opts.boards[obj.userData.board as BoardKey];
-    setHover(null);
-    opts.onNavigate(info.href);
-  });
-  controls.addEventListener('change', () => {
-    if (pointerInside && hovered) moveTip(lastPointer.x, lastPointer.y);
+    if (e.pointerType !== 'mouse' && hovered !== obj) {
+      // 터치: 첫 탭은 이름표, 두 번째 탭에 열기
+      setHover(obj);
+      return;
+    }
+    if (e.pointerType === 'mouse') setHover(null);
+    else setHover(null);
+    opts.onSelect(keyOf(obj));
   });
 
   /* 루프 */
   const clock = new THREE.Clock();
   let raf = 0;
+  let time = 0;
+  const pulses: THREE.Object3D[] = [];
+  world.traverse((c) => c.userData.pulse && pulses.push(c));
   const tick = () => {
     raf = requestAnimationFrame(tick);
     const dt = Math.min(clock.getDelta(), 0.05);
+    time += dt;
     if (intro < 1) {
       intro = Math.min(1, intro + dt / 1.6);
       const k = 1 - Math.pow(1 - intro, 3);
-      // 구면 보간 대신 단순 보간 후 거리 보정
       const p = introFrom.clone().lerp(introTo, k);
       p.sub(TARGET).setLength(THREE.MathUtils.lerp(introFrom.distanceTo(TARGET), introTo.distanceTo(TARGET), k)).add(TARGET);
       camera.position.copy(p);
@@ -956,8 +1004,14 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
       c.userData.lift += (goal - c.userData.lift) * Math.min(1, dt * 12);
       c.position.y = c.userData.baseY + c.userData.lift;
     }
+    // 음악 재생 중: 스피커가 둥둥
+    pulses.forEach((p, i) => {
+      const k = playing ? 1 + 0.35 * Math.max(0, Math.sin(time * 9 + i * 1.7)) : 1;
+      p.scale.set(k, 1 + (k - 1) * 2, k);
+    });
     controls.update();
     renderer.render(scene, camera);
+    if (hovered) placeTag();
   };
   tick();
 
@@ -967,6 +1021,15 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
       active = board ? clickable.find((c) => c.userData.board === board) ?? null : null;
       refreshStyles();
       panelOffsetTarget = panelWidth / 2;
+    },
+    /** 게시판 외에 계속 선택 상태로 둘 물건 (예: 플레이어가 열린 라디오) */
+    setPinned(key: ItemKey, on: boolean) {
+      if (on) pinned.add(key);
+      else pinned.delete(key);
+      refreshStyles();
+    },
+    setPlaying(on: boolean) {
+      playing = on;
     },
     resetView() {
       intro = 0;
@@ -978,7 +1041,8 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     dispose() {
       cancelAnimationFrame(raf);
       ro.disconnect();
-      tip.remove();
+      tag.remove();
+      tagSvg.remove();
       renderer.dispose();
     },
   };

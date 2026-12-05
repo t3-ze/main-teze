@@ -18,39 +18,31 @@ img { max-width: 100%; display: block; }
 #stage { position: fixed; inset: 0; touch-action: none; }
 #stage canvas { display: block; width: 100%; height: 100%; }
 
-.brand {
-  position: fixed; top: 22px; left: 26px; z-index: 5;
-  font: 700 26px/1 var(--sans); letter-spacing: -0.02em; text-decoration: none;
+/* 연결선 이름표 */
+.shelf-tag-line {
+  position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 20; pointer-events: none;
+  opacity: 0;
 }
-.nav {
-  position: fixed; top: 26px; right: 26px; z-index: 5;
-  display: flex; gap: 18px; font: 12px/1 var(--mono); text-transform: lowercase;
+.shelf-tag-line polyline { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: miter; stroke-dasharray: 200; stroke-dashoffset: 200; }
+.shelf-tag-line circle { fill: var(--ink); }
+.shelf-tag-line.on { opacity: 1; }
+.shelf-tag-line.on polyline { animation: tag-draw .22s ease-out forwards; }
+@keyframes tag-draw { to { stroke-dashoffset: 0; } }
+.shelf-tag {
+  position: fixed; left: 0; top: 0; z-index: 21; pointer-events: none;
+  background: var(--paper); border: 1.5px solid var(--ink);
+  padding: 8px 14px 8px 12px; min-width: 120px; white-space: nowrap;
+  display: flex; align-items: baseline; gap: 10px;
+  opacity: 0;
 }
-.nav a { text-decoration: none; padding-bottom: 2px; border-bottom: 1px solid transparent; }
-.nav a:hover, .nav a[aria-current='page'] { border-bottom-color: var(--ink); }
-.hint {
-  position: fixed; left: 26px; bottom: 22px; z-index: 5;
-  font: 11px/1.6 var(--mono); color: var(--mute);
-  display: flex; gap: 14px; align-items: center;
-}
-.hint button {
-  font: inherit; color: var(--ink); background: var(--paper); border: var(--line);
-  padding: 3px 8px; cursor: pointer;
-}
-.hint button:hover { background: var(--ink); color: var(--paper); }
-
-.shelf-tip {
-  position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none;
-  background: var(--ink); color: var(--paper);
-  font: 12px/1 var(--mono); padding: 6px 9px; white-space: nowrap;
-  opacity: 0; transition: opacity .12s;
-}
-.shelf-tip::after { content: ' →'; }
-.shelf-tip.on { opacity: 1; }
+.shelf-tag b { font: 600 15px/1 var(--sans); letter-spacing: -0.01em; }
+.shelf-tag small { font: 11px/1 var(--mono); color: var(--mute); margin-left: auto; }
+.shelf-tag small::after { content: ' →'; }
+.shelf-tag.on { opacity: 1; transition: opacity .1s .14s; }
 
 /* ---------- 게시판 창 ---------- */
 .panel {
-  position: fixed; z-index: 10; top: 72px; right: 26px; bottom: 26px;
+  position: fixed; z-index: 10; top: 26px; right: 26px; bottom: 26px;
   width: var(--panel-w);
   background: var(--paper); border: var(--line);
   display: flex; flex-direction: column;
@@ -155,10 +147,42 @@ img { max-width: 100%; display: block; }
 /* ---------- 모바일 ---------- */
 @media (max-width: 760px) {
   :root { --panel-w: auto; }
-  .brand { top: 16px; left: 16px; font-size: 22px; }
-  .nav { top: auto; bottom: 16px; right: 16px; gap: 12px; }
-  .hint { display: none; }
-  .panel { inset: 58px 10px 10px 10px; width: auto; box-shadow: 4px 4px 0 var(--ink); }
+  .player { left: 10px; right: 10px; bottom: 10px; width: auto; }
+  .panel { inset: 10px; width: auto; box-shadow: 4px 4px 0 var(--ink); }
   .panel-body { padding: 20px 18px 36px; }
   .char-head { grid-template-columns: 100px 1fr; gap: 14px; }
 }
+
+/* ---------- BGM 플레이어 ---------- */
+.player {
+  position: fixed; z-index: 15; left: 26px; bottom: 26px; width: 300px;
+  background: var(--paper); border: var(--line); box-shadow: 5px 5px 0 var(--ink);
+  animation: panel-in .24s cubic-bezier(.2,.8,.2,1);
+}
+.player[hidden] { display: none; }
+.player .close { background: none; cursor: pointer; font: inherit; font-size: 15px; color: inherit; padding: 0; }
+.player-body { padding: 14px 14px 12px; }
+.player .now b { display: block; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player .now small { display: block; font: 11px/1.6 var(--mono); color: var(--mute); min-height: 1.6em; }
+.player .seek { height: 6px; border: var(--line); margin: 10px 0; cursor: pointer; position: relative; }
+.player .seek span { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--ink); }
+.player .ctrl { display: flex; align-items: center; gap: 6px; }
+.player .ctrl button {
+  width: 30px; height: 26px; border: var(--line); background: var(--paper); cursor: pointer;
+  font: 11px/1 var(--mono); color: var(--ink); padding: 0;
+}
+.player .ctrl button:hover { background: var(--ink); color: var(--paper); }
+.player .time { font: 11px var(--mono); margin-left: 4px; flex: 1; }
+.player input[type=range] { width: 76px; accent-color: #000; }
+.player .tracks { list-style: none; margin: 12px 0 0; padding: 0; border-top: var(--line); max-height: 160px; overflow-y: auto; }
+.player .tracks li { border-bottom: 1px solid #ddd; }
+.player .tracks button {
+  width: 100%; text-align: left; background: none; border: 0; cursor: pointer; color: inherit;
+  padding: 7px 2px; font: 13px/1.4 var(--sans); display: flex; gap: 8px; align-items: baseline;
+}
+.player .tracks button span { font: 10px var(--mono); color: var(--mute); }
+.player .tracks button small { color: var(--mute); }
+.player .tracks button:hover, .player .tracks button.on { background: var(--ink); color: var(--paper); }
+.player .tracks button.on span, .player .tracks button:hover span { color: #bbb; }
+.player.playing .sq { animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { background: transparent; outline: 1px solid var(--ink); } }

@@ -1,9 +1,17 @@
 # Pages CMS 설정 — https://pagescms.org/docs/
 media:
-  input: public/images
-  output: /images
-  categories: [image]
-  rename: safe
+  - name: images
+    label: 이미지
+    input: public/images
+    output: /images
+    categories: [image]
+    rename: safe
+  - name: audio
+    label: 음악
+    input: public/audio
+    output: /audio
+    categories: [audio]
+    rename: safe
 
 content:
   # 1. 소개
@@ -119,3 +127,24 @@ content:
           - { name: caption, label: 캡션, type: string }
       - { name: draft, label: 비공개, type: boolean, default: false }
       - { name: body, label: 메모, type: rich-text }
+
+  # 5. BGM 플레이리스트 (선반의 라디오를 누르면 재생)
+  - name: bgm
+    label: BGM
+    icon: MusicNote01
+    type: file
+    path: src/data/bgm.json
+    fields:
+      - { name: title, label: 플레이어 이름, type: string, default: radio }
+      - { name: shuffle, label: 셔플, type: boolean, default: false }
+      - name: tracks
+        label: 곡 목록
+        description: 음악 파일을 올리거나, 외부 mp3 주소를 넣어주세요 (둘 다 있으면 파일 우선)
+        type: object
+        list:
+          collapsible: { collapsed: true, summary: '{index}. {title}' }
+        fields:
+          - { name: title, label: 제목, type: string, required: true }
+          - { name: artist, label: 아티스트, type: string }
+          - { name: file, label: 음악 파일, type: file, options: { media: audio } }
+          - { name: url, label: 외부 주소, type: string }

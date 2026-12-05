@@ -3,6 +3,7 @@ import { ClientRouter } from 'astro:transitions';
 import '../styles/global.css';
 import { BOARDS, type BoardKey } from '../lib/boards';
 import { url } from '../lib/url';
+import bgm from '../data/bgm.json';
 
 interface Crumb { label: string; href?: string }
 interface Props {
@@ -14,10 +15,14 @@ interface Props {
 const { title, description = 'AI 채팅 캐릭터 · 이미지 · 비하인드 아카이브', board, crumbs = [] } = Astro.props;
 const siteName = 'teze';
 const fullTitle = title ? `${title} — ${siteName}` : siteName;
-const boardsForScene = Object.fromEntries(
-  Object.entries(BOARDS).map(([k, v]) => [k, { label: v.label, href: url(v.href) }]),
-);
-const path = Astro.url.pathname;
+const items = {
+  ...Object.fromEntries(Object.entries(BOARDS).map(([k, v]) => [k, { label: v.label, sub: v.en, href: url(v.href) }])),
+  bgm: { label: 'BGM', sub: 'playlist' },
+};
+type Track = { title?: string; artist?: string; file?: string; url?: string };
+const tracks = ((bgm.tracks ?? []) as Track[])
+  .map((t) => ({ title: t.title || '제목 없음', artist: t.artist || '', src: t.file ? url(t.file) : t.url || '' }))
+  .filter((t) => t.src);
 ---
 <!doctype html>
 <html lang="ko">
@@ -33,18 +38,34 @@ const path = Astro.url.pathname;
     <ClientRouter fallback="swap" />
   </head>
   <body>
-    <div id="stage" transition:persist="stage" data-boards={JSON.stringify(boardsForScene)}></div>
+    <div id="stage" transition:persist="stage" data-items={JSON.stringify(items)}></div>
 
-    <a class="brand" href={url('/')} transition:persist="brand">_teze</a>
-    <nav class="nav" aria-label="게시판">
-      {Object.entries(BOARDS).map(([k, b]) => (
-        <a href={url(b.href)} aria-current={board === k ? 'page' : undefined}>{b.en}</a>
-      ))}
-    </nav>
-    <div class="hint" transition:persist="hint">
-      <span>drag — rotate · scroll — zoom · click objects</span>
-      <button type="button" data-reset-view>reset view</button>
-    </div>
+    <aside class="player" data-player hidden transition:persist="player" data-tracks={JSON.stringify(tracks)} data-shuffle={bgm.shuffle ? '1' : ''}>
+      <div class="panel-bar">
+        <span class="sq"></span>
+        <span class="crumbs">{bgm.title || 'radio'} / bgm</span>
+        <button class="close" type="button" data-player-close aria-label="플레이어 닫기">×</button>
+      </div>
+      <div class="player-body">
+        <div class="now">
+          <b data-now-title>{tracks.length ? tracks[0].title : '곡이 없어요'}</b>
+          <small data-now-artist>{tracks.length ? tracks[0].artist : 'Pages CMS → BGM에서 추가'}</small>
+        </div>
+        <div class="seek" data-seek><span data-seek-fill></span></div>
+        <div class="ctrl">
+          <button type="button" data-prev aria-label="이전 곡">⏮</button>
+          <button type="button" data-play aria-label="재생">▶</button>
+          <button type="button" data-next aria-label="다음 곡">⏭</button>
+          <span class="time" data-time>0:00</span>
+          <input type="range" min="0" max="1" step="0.01" value="0.6" data-volume aria-label="볼륨" />
+        </div>
+        <ol class="tracks" data-list>
+          {tracks.map((t, i) => (
+            <li><button type="button" data-track={i}><span>{String(i + 1).padStart(2, '0')}</span>{t.title}{t.artist && <small> — {t.artist}</small>}</button></li>
+          ))}
+        </ol>
+      </div>
+    </aside>
 
     {board && (
       <main class="panel" data-board={board} transition:animate="none">
@@ -75,17 +96,26 @@ const path = Astro.url.pathname;
 <script>
   import { navigate } from 'astro:transitions/client';
   import { createShelfScene, type BoardKey } from '../scripts/shelf';
+  import { createPlayer } from '../scripts/player';
 
   type Scene = ReturnType<typeof createShelfScene>;
   let scene: Scene | null = null;
+  const player = createPlayer({
+    onOpen: (open) => scene?.setPinned('bgm', open),
+    onPlaying: (on) => scene?.setPlaying(on),
+  });
 
   function init() {
     const stage = document.getElementById('stage');
     if (!stage || scene) return;
     try {
       scene = createShelfScene(stage, {
-        boards: JSON.parse(stage.dataset.boards || '{}'),
-        onNavigate: (href) => navigate(href),
+        items: JSON.parse(stage.dataset.items || '{}'),
+        onSelect: (key) => {
+          if (key === 'bgm') return player.toggle();
+          const items = JSON.parse(stage.dataset.items || '{}');
+          navigate(items[key].href);
+        },
       });
     } catch (err) {
       console.error(err);
@@ -109,7 +139,6 @@ const path = Astro.url.pathname;
 
   document.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
-    if (t.closest('[data-reset-view]')) scene?.resetView();
     const img = t.closest<HTMLImageElement>('[data-zoom]');
     const lb = document.querySelector<HTMLElement>('[data-lightbox]');
     if (img && lb) {
@@ -122,6 +151,7 @@ const path = Astro.url.pathname;
     if (e.key !== 'Escape') return;
     const lb = document.querySelector('[data-lightbox].on');
     if (lb) return lb.classList.remove('on');
+    if (player.isOpen()) return player.toggle(false);
     const close = document.querySelector<HTMLAnchorElement>('[data-close]');
     if (close) navigate(close.href);
   });
