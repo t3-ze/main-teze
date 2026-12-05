@@ -5,6 +5,7 @@
  * - 물건 hover → 까맣게 반전 + 게시판 이름 툴팁, 클릭 → 게시판 이동
  */
 import * as THREE from 'three';
+import { playClick } from './sfx';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
@@ -1429,6 +1430,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
       if (radioMode && !hitsRadio(e.clientX, e.clientY)) exitRadio();
       return;
     }
+    playClick();
     if (keyOf(obj) === 'lamp') {
       // 램프는 다크/라이트 모드 전환만
       toggleTheme();

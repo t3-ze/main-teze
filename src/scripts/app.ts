@@ -6,6 +6,7 @@ import { navigate } from 'astro:transitions/client';
 import { createShelfScene, type BoardKey } from './shelf';
 import { createPlayer, type Track } from './player';
 import { makeWindow } from './windows';
+import { playClick, primeClick } from './sfx';
 
 const w = window as unknown as { __tezeBooted?: boolean };
 if (!w.__tezeBooted) {
@@ -14,6 +15,15 @@ if (!w.__tezeBooted) {
 }
 
 function boot() {
+  primeClick();
+  // 링크·버튼을 누르면 딸깍 (3D 물건은 shelf.ts에서)
+  document.addEventListener(
+    'click',
+    (e) => {
+      if ((e.target as HTMLElement).closest('a[href], button, [role="button"], summary, label, [data-zoom]')) playClick();
+    },
+    true,
+  );
   type Scene = ReturnType<typeof createShelfScene>;
   let scene: Scene | null = null;
   let player: ReturnType<typeof createPlayer> | null = null;
