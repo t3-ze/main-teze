@@ -972,15 +972,11 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
       linkSvg.classList.remove('on');
       return;
     }
-    // 창 쪽 점: 제목 표시줄 높이에 고정 (물건 쪽 옆면에 붙음)
+    // 창 쪽 점: 물건을 향한 옆면의 세로 가운데. 꺾이지 않는 직선
     const right = p.left + p.width / 2 > ax;
     const tx = right ? p.left : p.right;
-    const ty = p.top + 17;
-    const s = right ? 1 : -1;
-    const dx = Math.min(30, Math.abs(tx - ax) * 0.35);
-    const bx = ax + s * dx;
-    const by = ay + Math.sign(ty - ay) * Math.min(dx, Math.abs(ty - ay));
-    linkPath.setAttribute('points', `${ax},${ay} ${bx},${by} ${bx},${ty} ${tx},${ty}`);
+    const ty = p.top + p.height / 2;
+    linkPath.setAttribute('points', `${ax},${ay} ${tx},${ty}`);
     linkDot.setAttribute('cx', String(ax));
     linkDot.setAttribute('cy', String(ay));
     linkEnd.setAttribute('x', String(tx - 3.5));
