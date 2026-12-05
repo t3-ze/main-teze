@@ -1,0 +1,72 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { getCharacters, getPosts, getAlbums, mentions } from '../../lib/data';
+import { url, fmtDate } from '../../lib/url';
+
+export async function getStaticPaths() {
+  const chars = await getCharacters();
+  return chars.map((c) => ({ params: { id: c.id }, props: { entry: c } }));
+}
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const d = entry.data;
+const posts = (await getPosts()).filter((p) => mentions(entry.id, p.data.characters));
+const albums = (await getAlbums()).filter((a) => mentions(entry.id, a.data.characters));
+---
+<Base title={d.name} description={d.summary} board="characters" crumbs={[{ label: d.name }]}>
+  <div class="char-head">
+    <div class="thumb">{d.thumbnail ? <img src={url(d.thumbnail)} alt={d.name} /> : <span class="meta">no image</span>}</div>
+    <div>
+      <h1 class="h1">{d.name}</h1>
+      {d.date && <div class="meta">{fmtDate(d.date)}</div>}
+      {d.summary && <p style="margin:10px 0 0">{d.summary}</p>}
+      {d.tags.length > 0 && <div class="tags">{d.tags.map((t) => <span class="tag">#{t}</span>)}</div>}
+    </div>
+  </div>
+
+  {d.platforms.length > 0 && (
+    <>
+      <div class="label">play</div>
+      <div class="platforms">
+        {d.platforms.map((p) => (
+          <a href={p.url} target="_blank" rel="noopener">
+            <span>{p.platform} {p.note && <small>· {p.note}</small>}</span>
+            <span>↗</span>
+          </a>
+        ))}
+      </div>
+    </>
+  )}
+
+  <div class="label">about</div>
+  <div class="prose"><Content /></div>
+
+  <div class="label">posts · {posts.length}</div>
+  {posts.length === 0 ? <p class="empty">연결된 포스트가 없어요.</p> : (
+    <ul class="rows">
+      {posts.map((p) => (
+        <li><a href={url(`/posts/${p.id}`)}>
+          <span class="meta">{fmtDate(p.data.date)}</span>
+          <span class="t"><b>{p.data.title}</b></span>
+          <span class="arrow">→</span>
+        </a></li>
+      ))}
+    </ul>
+  )}
+
+  {albums.length > 0 && (
+    <>
+      <div class="label">gallery · {albums.length}</div>
+      <ul class="rows">
+        {albums.map((a) => (
+          <li><a href={url(`/gallery/${a.id}`)}>
+            <span class="meta">▢ {a.data.images.length}</span>
+            <span class="t"><b>{a.data.title}</b></span>
+            <span class="arrow">→</span>
+          </a></li>
+        ))}
+      </ul>
+    </>
+  )}
+</Base>

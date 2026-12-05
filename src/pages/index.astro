@@ -1,0 +1,14 @@
+---
+import Base from '../layouts/Base.astro';
+import { BOARDS } from '../lib/boards';
+import { url } from '../lib/url';
+---
+<Base>
+  <h1 class="sr-only">teze — AI 채팅 캐릭터 아카이브</h1>
+  <noscript>
+    <ul>{Object.values(BOARDS).map((b) => <li><a href={url(b.href)}>{b.label}</a></li>)}</ul>
+  </noscript>
+</Base>
+<style>
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>

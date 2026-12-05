@@ -1,0 +1,23 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getCharacters } from '../../lib/data';
+import { url } from '../../lib/url';
+const chars = await getCharacters();
+---
+<Base title="캐릭터 목록" board="characters">
+  <h1 class="h1">캐릭터 목록</h1>
+  <div class="meta">{chars.length} characters</div>
+  <div class="label">index</div>
+  {chars.length === 0 && <p class="empty">아직 등록된 캐릭터가 없어요.</p>}
+  <div class="grid">
+    {chars.map((c) => (
+      <a class="card" href={url(`/characters/${c.id}`)}>
+        <div class="thumb">
+          {c.data.thumbnail ? <img src={url(c.data.thumbnail)} alt={c.data.name} loading="lazy" /> : <span class="noimg">no image</span>}
+        </div>
+        <div class="cap">{c.data.name}</div>
+        {c.data.summary && <div class="sub">{c.data.summary}</div>}
+      </a>
+    ))}
+  </div>
+</Base>

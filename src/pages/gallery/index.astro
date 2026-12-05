@@ -1,0 +1,26 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getAlbums } from '../../lib/data';
+import { url, fmtDate } from '../../lib/url';
+const albums = await getAlbums();
+---
+<Base title="갤러리" board="gallery">
+  <h1 class="h1">갤러리</h1>
+  <div class="meta">{albums.length} folders · {albums.reduce((n, a) => n + a.data.images.length, 0)} images</div>
+  <div class="label">folders</div>
+  {albums.length === 0 && <p class="empty">아직 폴더가 없어요.</p>}
+  <div class="grid">
+    {albums.map((a) => {
+      const cover = a.data.images[0]?.image;
+      return (
+        <a class="card" href={url(`/gallery/${a.id}`)}>
+          <div class="thumb" style="aspect-ratio:1">
+            {cover ? <img src={url(cover)} alt="" loading="lazy" /> : <span class="noimg">empty</span>}
+          </div>
+          <div class="cap">▢ {a.data.title}</div>
+          <div class="sub">{a.data.images.length} images{a.data.date && ` · ${fmtDate(a.data.date)}`}</div>
+        </a>
+      );
+    })}
+  </div>
+</Base>

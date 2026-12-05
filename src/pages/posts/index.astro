@@ -1,0 +1,29 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getPosts, getCharacters, linkedCharacters } from '../../lib/data';
+import { url, fmtDate } from '../../lib/url';
+const posts = await getPosts();
+const chars = await getCharacters();
+---
+<Base title="포스트" board="posts">
+  <h1 class="h1">포스트</h1>
+  <div class="meta">{posts.length} posts</div>
+  <div class="label">all</div>
+  {posts.length === 0 ? <p class="empty">아직 포스트가 없어요.</p> : (
+    <ul class="rows">
+      {posts.map((p) => {
+        const linked = linkedCharacters(p.data.characters, chars);
+        return (
+          <li><a href={url(`/posts/${p.id}`)}>
+            <span class="meta">{fmtDate(p.data.date)}</span>
+            <span class="t">
+              <b>{p.data.title}</b>
+              {linked.length > 0 && <span>{linked.map((c) => '@' + c.data.name).join(' ')}</span>}
+            </span>
+            <span class="arrow">→</span>
+          </a></li>
+        );
+      })}
+    </ul>
+  )}
+</Base>

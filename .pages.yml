@@ -1,0 +1,121 @@
+# Pages CMS 설정 — https://pagescms.org/docs/
+media:
+  input: public/images
+  output: /images
+  categories: [image]
+  rename: safe
+
+content:
+  # 1. 소개
+  - name: about
+    label: 소개
+    icon: User
+    type: file
+    path: src/content/site/about.md
+    fields:
+      - { name: title, label: 이름 / 제목, type: string }
+      - { name: subtitle, label: 한 줄 소개, type: string }
+      - { name: avatar, label: 프로필 이미지, type: image }
+      - name: links
+        label: 링크
+        type: object
+        list: true
+        fields:
+          - { name: label, label: 이름, type: string, required: true }
+          - { name: url, label: 주소, type: string, required: true }
+      - { name: body, label: 본문, type: rich-text }
+
+  # 2. 캐릭터 목록
+  - name: characters
+    label: 캐릭터
+    icon: UserGroup
+    type: collection
+    path: src/content/characters
+    filename: '{primary}.md'
+    view:
+      fields: [name, summary, date, draft]
+      primary: name
+      sort: [order, date, name]
+      default: { sort: date, order: desc }
+    fields:
+      - { name: name, label: 캐릭터 이름, type: string, required: true }
+      - { name: summary, label: 한 줄 소개, type: string }
+      - { name: thumbnail, label: 대표 이미지, type: image }
+      - name: platforms
+        label: 플랫폼 링크
+        description: 캐릭터를 플레이할 수 있는 플랫폼 주소들
+        type: object
+        list:
+          collapsible: { collapsed: false, summary: '{platform}' }
+        fields:
+          - { name: platform, label: 플랫폼 이름, type: string, required: true }
+          - { name: url, label: 링크, type: string, required: true }
+          - { name: note, label: 메모, type: string }
+      - { name: tags, label: 태그, type: string, list: true }
+      - { name: date, label: 공개일, type: date, options: { format: yyyy-MM-dd } }
+      - { name: order, label: 정렬 순서 (작을수록 앞), type: number }
+      - { name: draft, label: 비공개, type: boolean, default: false }
+      - { name: body, label: 상세 설명, type: rich-text }
+
+  # 3. 포스트
+  - name: posts
+    label: 포스트
+    icon: Note
+    type: collection
+    path: src/content/posts
+    filename: '{year}-{month}-{day}-{primary}.md'
+    view:
+      fields: [title, date, characters, draft]
+      primary: title
+      sort: [date, title]
+      default: { sort: date, order: desc }
+    fields:
+      - { name: title, label: 제목, type: string, required: true }
+      - { name: date, label: 날짜, type: date, options: { format: yyyy-MM-dd } }
+      - name: characters
+        label: 연결 캐릭터
+        description: 선택한 캐릭터 페이지 하단에 이 글이 자동으로 표시돼요
+        type: reference
+        options:
+          collection: characters
+          multiple: true
+          search: name
+          label: '{fields.name}'
+      - { name: cover, label: 커버 이미지, type: image }
+      - { name: tags, label: 태그, type: string, list: true }
+      - { name: draft, label: 비공개, type: boolean, default: false }
+      - { name: body, label: 본문, type: rich-text }
+
+  # 4. 갤러리 (항목 하나 = 폴더 하나)
+  - name: gallery
+    label: 갤러리 폴더
+    icon: Album01
+    type: collection
+    path: src/content/gallery
+    filename: '{primary}.md'
+    view:
+      fields: [title, date, draft]
+      primary: title
+      default: { sort: date, order: desc }
+    fields:
+      - { name: title, label: 폴더 이름, type: string, required: true }
+      - { name: date, label: 날짜, type: date, options: { format: yyyy-MM-dd } }
+      - { name: description, label: 설명, type: text }
+      - name: characters
+        label: 연결 캐릭터
+        type: reference
+        options:
+          collection: characters
+          multiple: true
+          search: name
+          label: '{fields.name}'
+      - name: images
+        label: 이미지
+        type: object
+        list:
+          collapsible: { collapsed: true, summary: '{index}. {caption}' }
+        fields:
+          - { name: image, label: 이미지, type: image, required: true }
+          - { name: caption, label: 캡션, type: string }
+      - { name: draft, label: 비공개, type: boolean, default: false }
+      - { name: body, label: 메모, type: rich-text }

@@ -1,0 +1,20 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/url';
+
+const entry = (await getCollection('site')).find((e) => e.id === 'about');
+const Content = entry ? (await render(entry)).Content : null;
+const d = entry?.data;
+---
+<Base title="소개" board="about">
+  {d?.avatar && <img class="hero-img" src={url(d.avatar)} alt="" style="max-width:160px" />}
+  <h1 class="h1">{d?.title || '소개'}</h1>
+  {d?.subtitle && <div class="meta">{d.subtitle}</div>}
+  <div class="prose">{Content ? <Content /> : <p class="empty">아직 소개 글이 없어요.</p>}</div>
+  {d && d.links.length > 0 && (
+    <div class="links-inline">
+      {d.links.map((l) => <a href={url(l.url)} target="_blank" rel="noopener">{l.label} ↗</a>)}
+    </div>
+  )}
+</Base>

@@ -1,0 +1,34 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { getAlbums, getCharacters, linkedCharacters } from '../../lib/data';
+import { url, fmtDate } from '../../lib/url';
+
+export async function getStaticPaths() {
+  return (await getAlbums()).map((a) => ({ params: { id: a.id }, props: { entry: a } }));
+}
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const d = entry.data;
+const linked = linkedCharacters(d.characters, await getCharacters());
+---
+<Base title={d.title} board="gallery" crumbs={[{ label: d.title }]}>
+  <h1 class="h1">▢ {d.title}</h1>
+  <div class="meta">{d.images.length} images{d.date && ` · ${fmtDate(d.date)}`}</div>
+  {d.description && <p>{d.description}</p>}
+  {linked.length > 0 && (
+    <div class="tags">{linked.map((c) => <a class="tag" href={url(`/characters/${c.id}`)} style="text-decoration:none">@{c.data.name}</a>)}</div>
+  )}
+  <div class="label">images</div>
+  {d.images.length === 0 ? <p class="empty">폴더가 비어 있어요.</p> : (
+    <div class="photos">
+      {d.images.map((i) => (
+        <figure>
+          <img src={url(i.image)} alt={i.caption || ''} loading="lazy" data-zoom data-caption={i.caption} />
+          {i.caption && <figcaption>{i.caption}</figcaption>}
+        </figure>
+      ))}
+    </div>
+  )}
+  <div class="prose"><Content /></div>
+</Base>

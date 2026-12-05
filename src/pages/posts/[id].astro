@@ -1,0 +1,34 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { getPosts, getCharacters, linkedCharacters } from '../../lib/data';
+import { url, fmtDate } from '../../lib/url';
+
+export async function getStaticPaths() {
+  return (await getPosts()).map((p) => ({ params: { id: p.id }, props: { entry: p } }));
+}
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const d = entry.data;
+const linked = linkedCharacters(d.characters, await getCharacters());
+---
+<Base title={d.title} board="posts" crumbs={[{ label: d.title }]}>
+  {d.cover && <img class="hero-img" src={url(d.cover)} alt="" />}
+  <h1 class="h1">{d.title}</h1>
+  <div class="meta">{fmtDate(d.date)}</div>
+  {d.tags.length > 0 && <div class="tags">{d.tags.map((t) => <span class="tag">#{t}</span>)}</div>}
+  <div class="prose"><Content /></div>
+  {linked.length > 0 && (
+    <>
+      <div class="label">characters</div>
+      <ul class="rows">
+        {linked.map((c) => (
+          <li><a href={url(`/characters/${c.id}`)}>
+            <span class="t"><b>{c.data.name}</b>{c.data.summary && <span>{c.data.summary}</span>}</span>
+            <span class="arrow">→</span>
+          </a></li>
+        ))}
+      </ul>
+    </>
+  )}
+</Base>

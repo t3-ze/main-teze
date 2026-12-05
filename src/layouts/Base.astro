@@ -1,0 +1,128 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import '../styles/global.css';
+import { BOARDS, type BoardKey } from '../lib/boards';
+import { url } from '../lib/url';
+
+interface Crumb { label: string; href?: string }
+interface Props {
+  title?: string;
+  description?: string;
+  board?: BoardKey;
+  crumbs?: Crumb[];
+}
+const { title, description = 'AI 채팅 캐릭터 · 이미지 · 비하인드 아카이브', board, crumbs = [] } = Astro.props;
+const siteName = 'teze';
+const fullTitle = title ? `${title} — ${siteName}` : siteName;
+const boardsForScene = Object.fromEntries(
+  Object.entries(BOARDS).map(([k, v]) => [k, { label: v.label, href: url(v.href) }]),
+);
+const path = Astro.url.pathname;
+---
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <link rel="icon" href={url('/favicon.svg')} type="image/svg+xml" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+    <ClientRouter fallback="swap" />
+  </head>
+  <body>
+    <div id="stage" transition:persist="stage" data-boards={JSON.stringify(boardsForScene)}></div>
+
+    <a class="brand" href={url('/')} transition:persist="brand">_teze</a>
+    <nav class="nav" aria-label="게시판">
+      {Object.entries(BOARDS).map(([k, b]) => (
+        <a href={url(b.href)} aria-current={board === k ? 'page' : undefined}>{b.en}</a>
+      ))}
+    </nav>
+    <div class="hint" transition:persist="hint">
+      <span>drag — rotate · scroll — zoom · click objects</span>
+      <button type="button" data-reset-view>reset view</button>
+    </div>
+
+    {board && (
+      <main class="panel" data-board={board} transition:animate="none">
+        <div class="panel-bar">
+          <span class="sq"></span>
+          <span class="crumbs">
+            <a href={url(BOARDS[board].href)}>{BOARDS[board].en}</a>
+            {crumbs.map((c) => (
+              <>
+                {' / '}
+                {c.href ? <a href={url(c.href)}>{c.label}</a> : <span>{c.label}</span>}
+              </>
+            ))}
+          </span>
+          <a class="close" href={url('/')} aria-label="닫기" data-close>×</a>
+        </div>
+        <div class="panel-body">
+          <slot />
+        </div>
+      </main>
+    )}
+    {!board && <slot />}
+
+    <div class="lightbox" data-lightbox><div><img alt="" /><p></p></div></div>
+  </body>
+</html>
+
+<script>
+  import { navigate } from 'astro:transitions/client';
+  import { createShelfScene, type BoardKey } from '../scripts/shelf';
+
+  type Scene = ReturnType<typeof createShelfScene>;
+  let scene: Scene | null = null;
+
+  function init() {
+    const stage = document.getElementById('stage');
+    if (!stage || scene) return;
+    try {
+      scene = createShelfScene(stage, {
+        boards: JSON.parse(stage.dataset.boards || '{}'),
+        onNavigate: (href) => navigate(href),
+      });
+    } catch (err) {
+      console.error(err);
+      stage.innerHTML = '<p style="padding:90px 26px;font:12px monospace">3D를 불러올 수 없어요. 위 메뉴를 이용해주세요.</p>';
+    }
+  }
+
+  function syncPanel() {
+    const panel = document.querySelector<HTMLElement>('main.panel');
+    const board = (panel?.dataset.board as BoardKey) || null;
+    let offset = 0;
+    if (panel && window.innerWidth > 760) offset = panel.offsetWidth + 26;
+    scene?.setActive(board, offset);
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    init();
+    syncPanel();
+  });
+  window.addEventListener('resize', syncPanel);
+
+  document.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('[data-reset-view]')) scene?.resetView();
+    const img = t.closest<HTMLImageElement>('[data-zoom]');
+    const lb = document.querySelector<HTMLElement>('[data-lightbox]');
+    if (img && lb) {
+      lb.querySelector('img')!.src = img.dataset.full || img.src;
+      lb.querySelector('p')!.textContent = img.dataset.caption || '';
+      lb.classList.add('on');
+    } else if (t.closest('[data-lightbox]')) lb?.classList.remove('on');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const lb = document.querySelector('[data-lightbox].on');
+    if (lb) return lb.classList.remove('on');
+    const close = document.querySelector<HTMLAnchorElement>('[data-close]');
+    if (close) navigate(close.href);
+  });
+</script>
