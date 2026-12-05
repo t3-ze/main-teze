@@ -679,19 +679,23 @@ function cat() {
   closed.name = 'catEyesClosed';
   const open = new THREE.Group();
   open.name = 'catEyesOpen';
+  // 눈 조각은 머리와 같은 위치·비율을 따라가야 구면에 붙음
+  const eyeRig = new THREE.Group();
+  eyeRig.position.copy(head.position);
+  eyeRig.scale.copy(head.scale);
+  open.add(eyeRig);
   for (const z of [-0.11, 0.11]) {
     // 감은 눈은 테두리 없는 가는 흰 선 (∪ 모양)
     const lid = new THREE.CatmullRomCurve3([V(-0.425, 0.055, z - 0.06), V(-0.455, 0.03, z), V(-0.425, 0.055, z + 0.06)]);
     closed.add(part(new THREE.TubeGeometry(lid, 16, 0.0075, 6, false), { edges: false, cast: false }));
-    const white = cyl(0.095, 0.095, 0.02, 24, { cast: false });
-    white.rotation.z = Math.PI / 2;
-    white.scale.set(1, 1, 0.85);
-    white.position.set(-0.445, 0.04, z);
-    const pupil = cyl(0.065, 0.065, 0.02, 24, { ...INK, cast: false });
-    pupil.rotation.z = Math.PI / 2;
-    pupil.scale.set(1, 1, 0.8);
-    pupil.position.set(-0.458, 0.035, z);
-    open.add(white, pupil);
+    // 뜬 눈: 머리 구면에 딱 붙은 얇은 구면 조각 (흰자 → 그 위에 까만 눈동자)
+    const dir = V(-0.245, 0.03, z).normalize();
+    const cap = (ang: number, rr: number, ink: boolean) => {
+      const m = part(new THREE.SphereGeometry(0.27 * rr, 24, 6, 0, Math.PI * 2, 0, ang), { edges: false, cast: false, ink });
+      m.quaternion.setFromUnitVectors(V(0, 1, 0), dir);
+      return m;
+    };
+    eyeRig.add(cap(0.4, 1.008, false), cap(0.27, 1.016, true));
   }
   open.visible = false;
   headG.add(head, ear(-0.13), ear(0.13), closed, open);
