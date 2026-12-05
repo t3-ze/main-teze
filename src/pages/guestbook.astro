@@ -27,6 +27,16 @@ import Base from '../layouts/Base.astro';
     <ul class="gb-list" data-list></ul>
     <p class="empty" data-empty hidden>아직 남겨진 글이 없어요. 첫 글을 남겨주세요.</p>
     <button type="button" class="gb-more" data-more hidden>더 보기</button>
+
+    <!-- 주인 모드: 비밀글 보기 · 답글 · 숨기기 -->
+    <div class="gb-owner" data-owner>
+      <button type="button" class="gb-owner-toggle" data-owner-toggle>owner</button>
+      <form class="gb-unlock" data-owner-form hidden>
+        <input class="search-input" type="password" placeholder="주인 비밀번호" maxlength="64" autocomplete="current-password" required />
+        <button type="submit">확인</button>
+        <span class="meta"></span>
+      </form>
+    </div>
   </div>
 </Base>
 
@@ -35,8 +45,12 @@ import Base from '../layouts/Base.astro';
   const KEY = 'sb_publishable_28pXogVZB-gouEowHZ0qBg_QQXPMwCp';
   const PER = 10;
   const COOLDOWN = 30_000;
+  const OWNER = 'teze';
 
-  interface Entry { id: number; name: string; message: string | null; secret: boolean; created_at: string; total: number }
+  interface Entry {
+    id: number; name: string; message: string | null; secret: boolean; created_at: string;
+    reply: string | null; replied_at: string | null; total: number;
+  }
 
   /** Supabase 함수 호출 */
   const rpc = async <T,>(fn: string, body: object): Promise<T> => {
@@ -56,6 +70,10 @@ import Base from '../layouts/Base.astro';
     const p = (n: number) => String(n).padStart(2, '0');
     return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   };
+  const replyHtml = (reply: string | null, at: string | null) =>
+    reply
+      ? `<div class="gb-reply"><div class="gb-head"><b>↳ ${OWNER}</b>${at ? `<span class="meta">${fmt(at)}</span>` : ''}</div><p>${esc(reply)}</p></div>`
+      : '';
 
   function init() {
     const root = document.querySelector<HTMLElement>('[data-guestbook]');
@@ -74,7 +92,11 @@ import Base from '../layouts/Base.astro';
     const secretIn = field('secret');
     const pwIn = field('pw');
     const send = form.querySelector<HTMLButtonElement>('.gb-send')!;
+    const ownerToggle = root.querySelector<HTMLButtonElement>('[data-owner-toggle]')!;
+    const ownerForm = root.querySelector<HTMLFormElement>('[data-owner-form]')!;
     let loaded = 0;
+    // 주인 비밀번호는 이 탭이 열려 있는 동안만 기억 (탭 닫으면 사라짐)
+    let ownerPw = sessionStorage.getItem('gb-owner') ?? '';
 
     nameIn.value = localStorage.getItem('gb-name') ?? '';
     msgIn.addEventListener('input', () => (count.textContent = `${msgIn.value.length} / 1000`));
@@ -84,19 +106,35 @@ import Base from '../layouts/Base.astro';
       if (secretIn.checked) pwIn.focus();
     });
 
-    const row = (e: Entry) =>
-      `<li data-id="${e.id}"><div class="gb-head"><b>${esc(e.name)}</b><span class="meta">${fmt(e.created_at)}</span></div>${
-        e.secret
-          ? `<div class="gb-locked"><span>비밀글이에요</span><button type="button" class="gb-open" data-open>열기</button></div>`
-          : `<p>${esc(e.message ?? '')}</p>`
-      }</li>`;
+    const ownerTools = (e: Entry) =>
+      ownerPw
+        ? `<div class="gb-tools"><button type="button" data-reply>${e.reply ? '답글 고치기' : '답글'}</button><button type="button" data-hide>숨기기</button></div>`
+        : '';
+    const row = (e: Entry) => {
+      const locked = e.secret && e.message == null;
+      const body = locked
+        ? `<div class="gb-locked"><span>비밀글이에요</span><button type="button" class="gb-open" data-open>열기</button></div>`
+        : `<p>${esc(e.message ?? '')}</p>`;
+      const badge = e.secret && !locked ? '<span class="gb-badge">비밀글</span>' : '';
+      return `<li data-id="${e.id}"><div class="gb-head"><b>${esc(e.name)}${badge}</b><span class="meta">${fmt(e.created_at)}</span></div>${body}${
+        locked ? '' : replyHtml(e.reply, e.replied_at)
+      }${ownerTools(e)}</li>`;
+    };
+    // 답글 고치기용 원문 보관
+    const replies = new Map<number, string>();
 
     const load = async (reset = false) => {
       if (reset) loaded = 0;
       more.disabled = true;
       try {
-        const rows = await rpc<Entry[]>('gb_list', { p_offset: loaded, p_limit: PER });
-        if (reset) list.innerHTML = '';
+        const rows = ownerPw
+          ? await rpc<Entry[]>('gb_admin_list', { p_pw: ownerPw, p_offset: loaded, p_limit: PER })
+          : await rpc<Entry[]>('gb_list', { p_offset: loaded, p_limit: PER });
+        if (reset) {
+          list.innerHTML = '';
+          replies.clear();
+        }
+        rows.forEach((r) => r.reply && replies.set(r.id, r.reply));
         list.insertAdjacentHTML('beforeend', rows.map(row).join(''));
         loaded += rows.length;
         const all = rows[0]?.total ?? (reset ? 0 : loaded);
@@ -111,38 +149,112 @@ import Base from '../layouts/Base.astro';
       more.disabled = false;
     };
 
-    // 비밀글 열기: 그 자리에 비밀번호 칸을 띄운다
-    list.addEventListener('click', (ev) => {
-      const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-open]');
-      if (!btn) return;
-      const box = btn.closest<HTMLElement>('.gb-locked')!;
-      box.innerHTML = `<form class="gb-unlock"><input class="search-input" type="password" placeholder="비밀번호" maxlength="64" autocomplete="off" required /><button type="submit">확인</button><span class="meta"></span></form>`;
-      box.querySelector('input')!.focus();
+    /* ---- 방문자: 비밀글 열기 ---- */
+    list.addEventListener('click', async (ev) => {
+      const t = ev.target as HTMLElement;
+      const li = t.closest<HTMLElement>('li');
+      if (!li) return;
+      const id = Number(li.dataset.id);
+      if (t.closest('[data-open]')) {
+        const box = t.closest<HTMLElement>('.gb-locked')!;
+        box.innerHTML = `<form class="gb-unlock" data-reveal><input class="search-input" type="password" placeholder="비밀번호" maxlength="64" autocomplete="off" required /><button type="submit">확인</button><span class="meta"></span></form>`;
+        box.querySelector('input')!.focus();
+      } else if (t.closest('[data-reply]')) {
+        if (li.querySelector('[data-reply-form]')) return;
+        li.querySelector('.gb-tools')!.insertAdjacentHTML(
+          'beforebegin',
+          `<form class="gb-reply-form" data-reply-form><textarea class="search-input" maxlength="1000" rows="3" placeholder="답글 (비우고 저장하면 지워져요)"></textarea><div class="gb-row"><span class="meta"></span><button type="button" data-cancel>취소</button><button type="submit" class="gb-send">저장</button></div></form>`,
+        );
+        const ta = li.querySelector<HTMLTextAreaElement>('[data-reply-form] textarea')!;
+        ta.value = replies.get(id) ?? '';
+        ta.focus();
+      } else if (t.closest('[data-cancel]')) {
+        li.querySelector('[data-reply-form]')?.remove();
+      } else if (t.closest('[data-hide]')) {
+        if (!confirm('이 글을 숨길까요? (Supabase 표에서 hidden을 false로 바꾸면 다시 보여요)')) return;
+        const ok = await rpc<boolean>('gb_hide', { p_pw: ownerPw, p_id: id }).catch(() => false);
+        if (ok) li.remove();
+        else alert('숨기지 못했어요.');
+      }
     });
     list.addEventListener('submit', async (ev) => {
-      const f = (ev.target as HTMLElement).closest<HTMLFormElement>('.gb-unlock');
-      if (!f) return;
+      const f = ev.target as HTMLFormElement;
       ev.preventDefault();
       const li = f.closest<HTMLElement>('li')!;
-      const input = f.querySelector('input')!;
+      const id = Number(li.dataset.id);
       const note = f.querySelector<HTMLElement>('.meta')!;
-      const btn = f.querySelector('button')!;
+      const btn = f.querySelector<HTMLButtonElement>('button[type=submit]')!;
       btn.disabled = true;
-      try {
-        const msg = await rpc<string | null>('gb_reveal', { p_id: Number(li.dataset.id), p_pw: input.value });
-        if (msg == null) {
-          note.textContent = '비밀번호가 달라요';
-          input.select();
-        } else {
-          f.parentElement!.outerHTML = `<p class="gb-revealed">${esc(msg)}</p>`;
+      if (f.matches('[data-reveal]')) {
+        const input = f.querySelector('input')!;
+        try {
+          const res = await rpc<{ message: string; reply: string | null; replied_at: string | null } | null>('gb_reveal', {
+            p_id: id,
+            p_pw: input.value,
+          });
+          if (!res) {
+            note.textContent = '비밀번호가 달라요';
+            input.select();
+          } else {
+            f.parentElement!.outerHTML = `<p class="gb-revealed">${esc(res.message)}</p>${replyHtml(res.reply, res.replied_at)}`;
+            return;
+          }
+        } catch (e) {
+          note.textContent = String(e).includes('locked') ? '여러 번 틀려서 잠긴 글이에요' : '확인하지 못했어요';
+        }
+      } else if (f.matches('[data-reply-form]')) {
+        const text = f.querySelector('textarea')!.value.trim();
+        const ok = await rpc<boolean>('gb_reply', { p_pw: ownerPw, p_id: id, p_reply: text }).catch(() => false);
+        if (ok) {
+          if (text) replies.set(id, text);
+          else replies.delete(id);
+          li.querySelector('.gb-reply')?.remove();
+          f.remove();
+          li.querySelector('.gb-tools')!.insertAdjacentHTML('beforebegin', replyHtml(text || null, new Date().toISOString()));
+          li.querySelector('[data-reply]')!.textContent = text ? '답글 고치기' : '답글';
           return;
         }
-      } catch (e) {
-        note.textContent = String(e).includes('locked') ? '여러 번 틀려서 잠긴 글이에요' : '확인하지 못했어요';
+        note.textContent = '저장하지 못했어요';
       }
       btn.disabled = false;
     });
 
+    /* ---- 주인 모드 ---- */
+    const paintOwner = () => {
+      ownerToggle.textContent = ownerPw ? 'owner · 로그아웃' : 'owner';
+      ownerToggle.classList.toggle('on', !!ownerPw);
+    };
+    ownerToggle.addEventListener('click', () => {
+      if (ownerPw) {
+        ownerPw = '';
+        sessionStorage.removeItem('gb-owner');
+        paintOwner();
+        load(true);
+        return;
+      }
+      ownerForm.hidden = !ownerForm.hidden;
+      if (!ownerForm.hidden) ownerForm.querySelector('input')!.focus();
+    });
+    ownerForm.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const input = ownerForm.querySelector('input')!;
+      const note = ownerForm.querySelector<HTMLElement>('.meta')!;
+      const ok = await rpc<boolean>('gb_is_admin', { p_pw: input.value }).catch(() => false);
+      if (!ok) {
+        note.textContent = '비밀번호가 달라요';
+        input.select();
+        return;
+      }
+      ownerPw = input.value;
+      sessionStorage.setItem('gb-owner', ownerPw);
+      input.value = '';
+      note.textContent = '';
+      ownerForm.hidden = true;
+      paintOwner();
+      load(true);
+    });
+
+    /* ---- 글쓰기 ---- */
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       if (field('website').value) return; // 봇
@@ -155,7 +267,7 @@ import Base from '../layouts/Base.astro';
         return;
       }
       const last = Number(localStorage.getItem('gb-last') || 0);
-      if (Date.now() - last < COOLDOWN) {
+      if (!ownerPw && Date.now() - last < COOLDOWN) {
         status.textContent = '조금 뒤에 다시 남겨주세요.';
         return;
       }
@@ -176,6 +288,7 @@ import Base from '../layouts/Base.astro';
       send.disabled = false;
     });
     more.addEventListener('click', () => load());
+    paintOwner();
     load(true);
   }
 

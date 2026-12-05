@@ -283,3 +283,16 @@ button.tag:hover { background: var(--ink); color: var(--paper); }
 .gb-open:hover, .gb-unlock button:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
 .gb-unlock { display: flex; align-items: center; gap: 6px; flex: 1; }
 .gb-unlock input { padding: 5px 8px; max-width: 160px; }
+.gb-reply { margin: 10px 0 0 14px; padding: 8px 10px; border-left: 2px solid var(--ink); background: radial-gradient(var(--mute) .5px, transparent .7px) 0 0 / 5px 5px; }
+.gb-reply p { margin-top: 4px; }
+.gb-badge { margin-left: 6px; padding: 1px 5px; font: 10px/1.4 var(--mono); font-weight: 400; border: 1px dashed var(--ink); vertical-align: 1px; }
+.gb-tools { display: flex; gap: 6px; margin-top: 8px; }
+.gb-tools button, .gb-reply-form [data-cancel], .gb-owner-toggle {
+  font: 11px/1 var(--mono); padding: 4px 8px; background: var(--paper); color: var(--ink);
+  border: var(--line); cursor: var(--cur-paw);
+}
+.gb-tools button:hover, .gb-reply-form [data-cancel]:hover, .gb-owner-toggle:hover, .gb-owner-toggle.on { background: var(--ink); color: var(--paper); }
+.gb-reply-form { display: grid; gap: 6px; margin-top: 10px; }
+.gb-owner { display: flex; align-items: center; gap: 10px; margin-top: 28px; flex-wrap: wrap; }
+.gb-owner-toggle { border-style: dashed; color: var(--mute); }
+.gb-unlock[hidden] { display: none; }
