@@ -98,6 +98,7 @@ export function makeWindow(el: HTMLElement, key: string, onChange?: () => void) 
     const keepAutoHeight = mode === 'move' && !el.classList.contains('sized');
     el.classList.add('dragging');
     document.body.classList.add('win-dragging');
+    window.dispatchEvent(new CustomEvent('win:drag', { detail: true }));
     let g: Geom = { x: r.left, y: r.top, w: r.width, h: keepAutoHeight ? undefined : r.height };
 
     const move = (ev: PointerEvent) => {
@@ -110,13 +111,13 @@ export function makeWindow(el: HTMLElement, key: string, onChange?: () => void) 
         g = { x: start.x + start.w - w, y: start.y, w, h: start.h + dy };
       }
       apply(el, g);
-      onChange?.();
     };
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       el.classList.remove('dragging');
       document.body.classList.remove('win-dragging');
+      window.dispatchEvent(new CustomEvent('win:drag', { detail: false }));
       save(key, clamp(g));
       onChange?.();
     };

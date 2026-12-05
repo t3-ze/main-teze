@@ -144,12 +144,25 @@ const tracks = ((bgm.tracks ?? []) as Track[])
   document.addEventListener('astro:page-load', () => {
     init();
     const panel = document.querySelector<HTMLElement>('main.panel');
-    if (panel) makeWindow(panel, 'panel', syncPanel);
+    // 창을 옮기거나 키워도 3D는 그대로 (연결선만 따라감)
+    if (panel) makeWindow(panel, 'panel');
     const playerEl = document.querySelector<HTMLElement>('[data-player]');
     if (playerEl) makeWindow(playerEl, 'player');
     syncPanel();
   });
   window.addEventListener('resize', syncPanel);
+
+  // 창을 끄는 동안 3D는 회전 잠금, 휠 확대/축소만 허용
+  const onDragWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    scene?.zoomBy(e.deltaY);
+  };
+  window.addEventListener('win:drag', (e) => {
+    const on = (e as CustomEvent<boolean>).detail;
+    scene?.setRotateLocked(on);
+    if (on) window.addEventListener('wheel', onDragWheel, { passive: false });
+    else window.removeEventListener('wheel', onDragWheel);
+  });
 
   document.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;

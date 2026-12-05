@@ -858,6 +858,19 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   tag.innerHTML = '<b></b><small></small>';
   document.body.append(tagSvg, tag);
 
+  // 열린 창 ↔ 물건 연결선
+  const linkSvg = document.createElementNS(NS, 'svg');
+  linkSvg.classList.add('shelf-link');
+  linkSvg.setAttribute('aria-hidden', 'true');
+  const linkPath = document.createElementNS(NS, 'polyline');
+  const linkDot = document.createElementNS(NS, 'circle');
+  linkDot.setAttribute('r', '3.5');
+  const linkEnd = document.createElementNS(NS, 'rect');
+  linkEnd.setAttribute('width', '7');
+  linkEnd.setAttribute('height', '7');
+  linkSvg.append(linkPath, linkDot, linkEnd);
+  document.body.append(linkSvg);
+
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   let hovered: THREE.Group | null = null;
@@ -916,10 +929,10 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
 
   const box3 = new THREE.Box3();
   const corner = new THREE.Vector3();
-  const placeTag = () => {
-    if (!hovered) return;
+  /** 물건의 화면상 사각 영역 */
+  const screenRect = (obj: THREE.Object3D) => {
     const rect = renderer.domElement.getBoundingClientRect();
-    box3.setFromObject(hovered);
+    box3.setFromObject(obj);
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (let i = 0; i < 8; i++) {
       corner.set(i & 1 ? box3.max.x : box3.min.x, i & 2 ? box3.max.y : box3.min.y, i & 4 ? box3.max.z : box3.min.z);
@@ -929,6 +942,44 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
       minX = Math.min(minX, x); maxX = Math.max(maxX, x);
       minY = Math.min(minY, y); maxY = Math.max(maxY, y);
     }
+    return { minX, maxX, minY, maxY };
+  };
+
+  const drawLink = () => {
+    const panel = active ? document.querySelector<HTMLElement>('main.panel') : null;
+    if (!active || !panel || window.innerWidth <= 760) {
+      linkSvg.classList.remove('on');
+      return;
+    }
+    const p = panel.getBoundingClientRect();
+    const o = screenRect(active);
+    const ocx = (o.minX + o.maxX) / 2;
+    const right = p.left + p.width / 2 > ocx; // 창이 물건 오른쪽에 있음
+    const ax = right ? o.minX + (o.maxX - o.minX) * 0.82 : o.minX + (o.maxX - o.minX) * 0.18;
+    const ay = o.minY + (o.maxY - o.minY) * 0.45;
+    // 물건이 창 뒤에 가려지면 숨김
+    if (ax > p.left && ax < p.right && ay > p.top && ay < p.bottom) {
+      linkSvg.classList.remove('on');
+      return;
+    }
+    const tx = right ? p.left : p.right;
+    const ty = Math.min(Math.max(ay, p.top + 17), p.bottom - 17);
+    const s = right ? 1 : -1;
+    const room = Math.abs(tx - ax);
+    const dx = Math.min(30, room * 0.35);
+    const bx = ax + s * dx;
+    const by = ay + Math.sign(ty - ay) * Math.min(dx, Math.abs(ty - ay));
+    linkPath.setAttribute('points', `${ax},${ay} ${bx},${by} ${bx},${ty} ${tx},${ty}`);
+    linkDot.setAttribute('cx', String(ax));
+    linkDot.setAttribute('cy', String(ay));
+    linkEnd.setAttribute('x', String(tx - 3.5));
+    linkEnd.setAttribute('y', String(ty - 3.5));
+    linkSvg.classList.add('on');
+  };
+
+  const placeTag = () => {
+    if (!hovered) return;
+    const { minX, maxX, minY, maxY } = screenRect(hovered);
     const tw = tag.offsetWidth;
     const th = tag.offsetHeight;
     const vw = window.innerWidth;
@@ -1061,6 +1112,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     controls.update();
     renderer.render(scene, camera);
     if (hovered) placeTag();
+    drawLink();
   };
   tick();
 
@@ -1081,8 +1133,26 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
           saved = null;
         }
       }
+      if (next !== active) {
+        // 선이 다시 그려지는 애니메이션
+        linkSvg.classList.remove('on', 'draw');
+        void linkSvg.getBoundingClientRect();
+        if (next) linkSvg.classList.add('draw');
+      }
       active = next;
       refreshStyles();
+    },
+    /** 창을 끄는 동안: 회전 잠금 (확대/축소만) */
+    setRotateLocked(on: boolean) {
+      controls.enableRotate = !on;
+    },
+    /** 휠 값으로 확대/축소 */
+    zoomBy(deltaY: number) {
+      fly = null;
+      const k = Math.pow(0.95, -deltaY / 100);
+      const off = camera.position.clone().sub(controls.target);
+      const len = THREE.MathUtils.clamp(off.length() * k, controls.minDistance, controls.maxDistance);
+      camera.position.copy(controls.target).add(off.setLength(len));
     },
     /** 게시판 외에 계속 선택 상태로 둘 물건 (예: 플레이어가 열린 라디오) */
     setPinned(key: ItemKey, on: boolean) {
@@ -1105,6 +1175,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
       ro.disconnect();
       tag.remove();
       tagSvg.remove();
+      linkSvg.remove();
       renderer.dispose();
     },
   };
