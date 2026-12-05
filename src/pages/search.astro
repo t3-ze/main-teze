@@ -1,0 +1,131 @@
+---
+import Base from '../layouts/Base.astro';
+import { getPosts, getCharacters, linkedCharacters } from '../lib/data';
+import { url, fmtDate } from '../lib/url';
+
+const posts = await getPosts();
+const chars = await getCharacters();
+
+/** 마크다운 → 검색용 평문 */
+const plain = (md = '') =>
+  md
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[#>*_`~|-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const index = posts.map((p) => ({
+  title: p.data.title,
+  date: fmtDate(p.data.date),
+  href: url(`/posts/${p.id}`),
+  tags: p.data.tags ?? [],
+  chars: linkedCharacters(p.data.characters, chars).map((c) => c.data.name),
+  body: plain(p.body),
+}));
+const tags = [...new Set(index.flatMap((p) => p.tags))].slice(0, 24);
+---
+<Base title="포스트 검색" board="search">
+  <h1 class="h1">포스트 검색</h1>
+  <div class="meta">{posts.length} posts</div>
+
+  <div class="search" data-search>
+    <input
+      class="search-input"
+      type="search"
+      placeholder="제목, 태그, 캐릭터, 본문에서 찾기"
+      aria-label="포스트 검색"
+      autocomplete="off"
+      spellcheck="false"
+    />
+    {tags.length > 0 && (
+      <div class="tags search-tags">
+        {tags.map((t) => <button type="button" class="tag" data-q={t}>#{t}</button>)}
+      </div>
+    )}
+    <div class="label" data-count>all · {posts.length}</div>
+    <ul class="rows" data-results></ul>
+    <p class="empty" data-empty hidden>찾는 포스트가 없어요.</p>
+    <script type="application/json" data-index set:html={JSON.stringify(index)}></script>
+  </div>
+</Base>
+
+<script>
+  interface Item { title: string; date: string; href: string; tags: string[]; chars: string[]; body: string }
+
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  /** 찾은 낱말을 <mark>로 감싼다 */
+  const mark = (text: string, words: string[]) => {
+    let out = esc(text);
+    for (const w of words) {
+      if (!w) continue;
+      const re = new RegExp(esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+      out = out.replace(re, (m) => `<mark>${m}</mark>`);
+    }
+    return out;
+  };
+  /** 본문에서 첫 번째로 찾은 곳 앞뒤를 잘라 보여준다 */
+  const snippet = (body: string, words: string[]) => {
+    const low = body.toLowerCase();
+    const at = Math.min(...words.map((w) => low.indexOf(w)).filter((i) => i >= 0));
+    if (!isFinite(at)) return '';
+    const start = Math.max(0, at - 24);
+    return (start > 0 ? '…' : '') + body.slice(start, start + 90) + (start + 90 < body.length ? '…' : '');
+  };
+
+  function init() {
+    const root = document.querySelector<HTMLElement>('[data-search]');
+    if (!root || root.dataset.ready) return;
+    root.dataset.ready = '1';
+    const items: Item[] = JSON.parse(root.querySelector('[data-index]')!.textContent || '[]');
+    const input = root.querySelector<HTMLInputElement>('.search-input')!;
+    const list = root.querySelector<HTMLElement>('[data-results]')!;
+    const count = root.querySelector<HTMLElement>('[data-count]')!;
+    const empty = root.querySelector<HTMLElement>('[data-empty]')!;
+
+    const render = () => {
+      const q = input.value.trim().toLowerCase();
+      const words = q.split(/\s+/).filter(Boolean);
+      const hits = items.filter((it) => {
+        const hay = [it.title, it.tags.join(' '), it.chars.join(' '), it.body].join(' ').toLowerCase();
+        return words.every((w) => hay.includes(w));
+      });
+      count.textContent = `${words.length ? 'results' : 'all'} · ${hits.length}`;
+      empty.hidden = hits.length > 0;
+      list.innerHTML = hits
+        .map((it) => {
+          const sub = [it.chars.map((c) => '@' + c).join(' '), it.tags.map((t) => '#' + t).join(' ')].filter(Boolean).join('  ');
+          const snip = words.length ? snippet(it.body, words) : '';
+          return `<li><a href="${it.href}">
+            <span class="meta">${esc(it.date)}</span>
+            <span class="t"><b>${mark(it.title, words)}</b>${sub ? `<span>${mark(sub, words)}</span>` : ''}${
+              snip ? `<span class="snip">${mark(snip, words)}</span>` : ''
+            }</span>
+            <span class="arrow">→</span>
+          </a></li>`;
+        })
+        .join('');
+      // 주소에 검색어를 남겨서 공유/뒤로가기 가능하게
+      const u = new URL(location.href);
+      if (q) u.searchParams.set('q', input.value.trim());
+      else u.searchParams.delete('q');
+      history.replaceState(history.state, '', u);
+    };
+
+    input.value = new URL(location.href).searchParams.get('q') ?? '';
+    input.addEventListener('input', render);
+    root.querySelectorAll<HTMLButtonElement>('[data-q]').forEach((b) =>
+      b.addEventListener('click', () => {
+        input.value = b.dataset.q!;
+        render();
+        input.focus();
+      }),
+    );
+    render();
+    if (window.innerWidth > 760) input.focus({ preventScroll: true });
+  }
+
+  document.addEventListener('astro:page-load', init);
+</script>

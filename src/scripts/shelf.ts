@@ -11,8 +11,8 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 
 export type RadioKey = 'radio-prev' | 'radio-play' | 'radio-next' | 'radio-exit' | 'radio-vol';
-export type ItemKey = 'about' | 'characters' | 'posts' | 'gallery' | 'bgm' | 'lamp' | RadioKey;
-export type BoardKey = 'about' | 'characters' | 'posts' | 'gallery';
+export type ItemKey = 'about' | 'characters' | 'posts' | 'gallery' | 'search' | 'bgm' | 'lamp' | RadioKey;
+export type BoardKey = 'about' | 'characters' | 'posts' | 'gallery' | 'search';
 export interface ItemInfo {
   label: string;
   sub?: string;
@@ -919,6 +919,32 @@ function chargerAndPhone() {
   return o;
 }
 
+/** 돋보기 — 포스트 검색. 선반 위에 눕혀 둔다 */
+function magnifier() {
+  const o = new THREE.Group();
+  const g = new THREE.Group(); // 세워진 상태로 만든 뒤 눕힌다 (렌즈 면 = XY)
+  const R = 0.32;
+  const rim = part(new THREE.TorusGeometry(R, 0.05, 12, 48), { outline: true, edges: false });
+  const lens = cyl(R - 0.01, R - 0.01, 0.02, 48);
+  lens.rotation.x = Math.PI / 2;
+  // 렌즈 반사광 (짧은 사선 두 줄)
+  const glint1 = box(0.16, 0.025, 0.004, -0.09, 0.12, 0.013, { ink: true, cast: false });
+  glint1.rotation.z = 0.7;
+  const glint2 = box(0.07, 0.025, 0.004, 0.0, 0.2, 0.013, { ink: true, cast: false });
+  glint2.rotation.z = 0.7;
+  const neck = cyl(0.055, 0.065, 0.14, 16);
+  neck.position.y = -R - 0.09;
+  const handle = capsule(0.065, 0.42);
+  handle.position.y = -R - 0.16 - 0.27;
+  const cap = cyl(0.07, 0.07, 0.04, 16);
+  cap.position.y = -R - 0.17;
+  g.add(rim, lens, glint1, glint2, neck, cap, handle);
+  g.rotation.x = -Math.PI / 2; // 눕히기: 손잡이가 앞쪽을 향함
+  g.position.y = 0.065;
+  o.add(g);
+  return o;
+}
+
 function globeLamp() {
   const o = new THREE.Group();
   const base = lathe([[0, 0], [0.18, 0], [0.18, 0.5], [0.15, 0.58], [0, 0.6]], 28);
@@ -1094,6 +1120,9 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   addItem(at(openBook(), xL + 1.35, top(1), 0.25, 0.12), 'posts');
   addItem(at(candle(), xL + 2.25, top(1), -0.7));
   addItem(at(chargerAndPhone(), 0.2, top(1), -0.1, -0.35));
+  const mag = addItem(at(magnifier(), -0.75, top(1), 0.35, 0.75), 'search');
+  mag.scale.setScalar(1.25);
+  mag.userData.closeEl = 0.85;
   addItem(at(bikeModel(), 2.45, top(1), 0.1, -0.3));
 
   // 3단
@@ -1644,8 +1673,8 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     const fov = THREE.MathUtils.degToRad(camera.fov);
     const aspect = Math.max(0.6, Math.min(1.6, (width - Math.abs(panelOffsetTarget.x) * 2) / Math.max(1, height - Math.abs(panelOffsetTarget.y) * 2)));
     const dist = Math.max(3.2, (size * 0.95) / Math.tan(fov / 2) / Math.min(1, aspect));
-    const az = -0.32;
-    const el = 0.2;
+    const az = obj.userData.closeAz ?? -0.32;
+    const el = obj.userData.closeEl ?? 0.2; // 눕혀 둔 물건은 위에서 내려다보게
     const pos = new THREE.Vector3(
       center.x + dist * Math.cos(el) * Math.sin(az),
       center.y + dist * Math.sin(el),

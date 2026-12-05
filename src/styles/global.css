@@ -194,3 +194,19 @@ img { max-width: 100%; display: block; }
 }
 html, body { cursor: var(--cur-arrow); }
 a, button, label, summary, [role="button"], .photos img { cursor: var(--cur-paw); }
+
+/* ---------- 포스트 검색 (돋보기) ---------- */
+.search { margin-top: 18px; }
+.search-input {
+  width: 100%; box-sizing: border-box; padding: 10px 12px;
+  font: inherit; color: var(--ink); background: var(--paper);
+  border: var(--line); border-radius: 0; outline: none;
+}
+.search-input:focus { box-shadow: 3px 3px 0 var(--ink); }
+.search-input::placeholder { color: var(--mute); }
+.search-tags { margin-top: 10px; }
+button.tag { background: var(--paper); color: var(--ink); cursor: var(--cur-paw); }
+button.tag:hover { background: var(--ink); color: var(--paper); }
+.rows .t .snip { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.search mark { background: var(--ink); color: var(--paper); padding: 0 1px; }
+

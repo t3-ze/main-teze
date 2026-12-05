@@ -3,5 +3,6 @@ export const BOARDS = {
   characters: { label: '캐릭터 목록', en: 'characters', href: '/characters' },
   posts: { label: '포스트', en: 'posts', href: '/posts' },
   gallery: { label: '갤러리', en: 'gallery', href: '/gallery' },
+  search: { label: '포스트 검색', en: 'search', href: '/search' },
 } as const;
 export type BoardKey = keyof typeof BOARDS;
