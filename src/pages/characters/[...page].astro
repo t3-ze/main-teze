@@ -1,14 +1,18 @@
 ---
+import type { GetStaticPaths } from 'astro';
 import Base from '../../layouts/Base.astro';
+import Pager from '../../components/Pager.astro';
 import { getCharacters } from '../../lib/data';
 import { url } from '../../lib/url';
-const chars = await getCharacters();
+export const getStaticPaths = (async ({ paginate }) => paginate(await getCharacters(), { pageSize: 6 })) satisfies GetStaticPaths;
+const { page } = Astro.props;
+const chars = page.data;
 ---
 <Base title="캐릭터 목록" board="characters">
   <h1 class="h1">캐릭터 목록</h1>
-  <div class="meta">{chars.length} characters</div>
+  <div class="meta">{page.total} characters</div>
   <div class="label">index</div>
-  {chars.length === 0 && <p class="empty">아직 등록된 캐릭터가 없어요.</p>}
+  {page.total === 0 && <p class="empty">아직 등록된 캐릭터가 없어요.</p>}
   <div class="grid">
     {chars.map((c) => (
       <a class="card" href={url(`/characters/${c.id}`)}>
@@ -20,4 +24,5 @@ const chars = await getCharacters();
       </a>
     ))}
   </div>
+  <Pager current={page.currentPage} last={page.lastPage} base="/characters" />
 </Base>

@@ -58,7 +58,7 @@ const tracks = ((bgm.tracks ?? []) as Track[])
         <div class="panel-bar">
           <span class="sq"></span>
           <span class="crumbs">
-            <a href={url(BOARDS[board].href)}>{BOARDS[board].en}</a>
+            <a href={url(BOARDS[board].href)} class:list={[{ back: crumbs.length > 0 }]} title={crumbs.length > 0 ? '목록으로' : undefined}>{BOARDS[board].en}</a>
             {crumbs.map((c) => (
               <>
                 {' / '}

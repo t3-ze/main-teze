@@ -84,6 +84,7 @@ const kinds = [
     <div class="label" data-count>all · {index.length}</div>
     <ul class="rows" data-results></ul>
     <p class="empty" data-empty hidden>찾는 글이 없어요.</p>
+    <nav class="pager" data-pager aria-label="쪽 이동"></nav>
     <script type="application/json" data-index set:html={JSON.stringify(index)}></script>
   </div>
 </Base>
@@ -122,7 +123,10 @@ const kinds = [
     const count = root.querySelector<HTMLElement>('[data-count]')!;
     const empty = root.querySelector<HTMLElement>('[data-empty]')!;
     const kindBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-kind]')];
+    const pager = root.querySelector<HTMLElement>('[data-pager]')!;
+    const PER = 6;
     let kind = new URL(location.href).searchParams.get('type') ?? '';
+    let pageNo = Math.max(1, Number(new URL(location.href).searchParams.get('page')) || 1);
 
     const render = () => {
       const q = input.value.trim().toLowerCase();
@@ -135,7 +139,10 @@ const kinds = [
       });
       count.textContent = `${words.length ? 'results' : 'all'} · ${hits.length}`;
       empty.hidden = hits.length > 0;
+      const last = Math.max(1, Math.ceil(hits.length / PER));
+      pageNo = Math.min(pageNo, last);
       list.innerHTML = hits
+        .slice((pageNo - 1) * PER, pageNo * PER)
         .map((it) => {
           const sub = [it.chars.map((c) => '@' + c).join(' '), it.tags.map((t) => '#' + t).join(' ')].filter(Boolean).join('  ');
           const snip = words.length ? snippet(it.body, words) : '';
@@ -148,26 +155,48 @@ const kinds = [
           </a></li>`;
         })
         .join('');
+      pager.innerHTML =
+        last > 1
+          ? `<button type="button" data-p="${pageNo - 1}" ${pageNo === 1 ? 'disabled' : ''} aria-label="이전 쪽">←</button>` +
+            Array.from({ length: last }, (_, i) => i + 1)
+              .map((n) => (n === pageNo ? `<span class="on" aria-current="page">${n}</span>` : `<button type="button" data-p="${n}">${n}</button>`))
+              .join('') +
+            `<button type="button" data-p="${pageNo + 1}" ${pageNo === last ? 'disabled' : ''} aria-label="다음 쪽">→</button>`
+          : '';
       // 주소에 검색어를 남겨서 공유/뒤로가기 가능하게
       const u = new URL(location.href);
       if (q) u.searchParams.set('q', input.value.trim());
       else u.searchParams.delete('q');
       if (kind) u.searchParams.set('type', kind);
       else u.searchParams.delete('type');
+      if (pageNo > 1) u.searchParams.set('page', String(pageNo));
+      else u.searchParams.delete('page');
       history.replaceState(history.state, '', u);
     };
 
     input.value = new URL(location.href).searchParams.get('q') ?? '';
-    input.addEventListener('input', render);
+    input.addEventListener('input', () => {
+      pageNo = 1;
+      render();
+    });
+    pager.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-p]');
+      if (!b || b.disabled) return;
+      pageNo = Number(b.dataset.p);
+      render();
+      root.closest('.panel-body')?.scrollTo({ top: 0 });
+    });
     kindBtns.forEach((b) =>
       b.addEventListener('click', () => {
         kind = b.dataset.kind ?? '';
+        pageNo = 1;
         render();
       }),
     );
     root.querySelectorAll<HTMLButtonElement>('[data-q]').forEach((b) =>
       b.addEventListener('click', () => {
         input.value = b.dataset.q!;
+        pageNo = 1;
         render();
         input.focus();
       }),

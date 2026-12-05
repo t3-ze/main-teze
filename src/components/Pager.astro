@@ -1,0 +1,16 @@
+---
+import { url } from '../lib/url';
+/** 목록 아래 쪽 번호. 1쪽은 /posts/, 2쪽부터는 /posts/2/ */
+interface Props { current: number; last: number; base: string }
+const { current, last, base } = Astro.props;
+const href = (n: number) => url(n === 1 ? base : `${base}/${n}`);
+---
+{last > 1 && (
+  <nav class="pager" aria-label="쪽 이동">
+    {current > 1 ? <a href={href(current - 1)} aria-label="이전 쪽">←</a> : <span class="off">←</span>}
+    {Array.from({ length: last }, (_, i) => i + 1).map((n) =>
+      n === current ? <span class="on" aria-current="page">{n}</span> : <a href={href(n)}>{n}</a>,
+    )}
+    {current < last ? <a href={href(current + 1)} aria-label="다음 쪽">→</a> : <span class="off">→</span>}
+  </nav>
+)}

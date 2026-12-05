@@ -1,14 +1,19 @@
 ---
+import type { GetStaticPaths } from 'astro';
 import Base from '../../layouts/Base.astro';
+import Pager from '../../components/Pager.astro';
 import { getAlbums } from '../../lib/data';
 import { url, fmtDate } from '../../lib/url';
-const albums = await getAlbums();
+export const getStaticPaths = (async ({ paginate }) => paginate(await getAlbums(), { pageSize: 6 })) satisfies GetStaticPaths;
+const { page } = Astro.props;
+const albums = page.data;
+const imageTotal = (await getAlbums()).reduce((n, a) => n + a.data.images.length, 0);
 ---
 <Base title="갤러리" board="gallery">
   <h1 class="h1">갤러리</h1>
-  <div class="meta">{albums.length} folders · {albums.reduce((n, a) => n + a.data.images.length, 0)} images</div>
+  <div class="meta">{page.total} folders · {imageTotal} images</div>
   <div class="label">folders</div>
-  {albums.length === 0 && <p class="empty">아직 폴더가 없어요.</p>}
+  {page.total === 0 && <p class="empty">아직 폴더가 없어요.</p>}
   <div class="grid">
     {albums.map((a) => {
       const cover = a.data.images[0]?.image;
@@ -23,4 +28,5 @@ const albums = await getAlbums();
       );
     })}
   </div>
+  <Pager current={page.currentPage} last={page.lastPage} base="/gallery" />
 </Base>
