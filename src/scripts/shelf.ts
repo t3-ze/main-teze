@@ -1465,6 +1465,51 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     }
   };
 
+  // 라디오: 재생 중이면 스피커에서 픽셀 음표가 뿅뿅
+  /** '#' 모양을 검게 칠하고 둘레에 흰 테두리 1칸 (밝은/어두운 배경 둘 다에서 보이게) */
+  const outlinedPixelTex = (mask: string[]) => {
+    const h = mask.length + 2;
+    const w = Math.max(...mask.map((r) => r.length)) + 2;
+    const on = (x: number, y: number) => mask[y - 1]?.[x - 1] === '#';
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d')!;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        if (on(x, y)) g.fillStyle = '#000';
+        else if ([-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => on(x + dx, y + dy)))) g.fillStyle = '#fff';
+        else continue;
+        g.fillRect(x, y, 1, 1);
+      }
+    const t = new THREE.CanvasTexture(c);
+    t.magFilter = THREE.NearestFilter;
+    t.minFilter = THREE.NearestFilter;
+    t.generateMipmaps = false;
+    t.colorSpace = THREE.SRGBColorSpace;
+    return { t, aspect: w / h };
+  };
+  const noteTexs = [
+    outlinedPixelTex(['...#...', '...##..', '...#.#.', '...#..#', '...#...', '...#...', '.###...', '####...', '####...', '.##....']),
+    outlinedPixelTex(['...######', '...######', '...#....#', '...#....#', '...#....#', '.###..###', '####.####', '####.####', '.##...##.']),
+  ];
+  const notes: { s: THREE.Sprite; t: number; vx: number; ph: number; size: number }[] = [];
+  let noteTimer = 0;
+  let noteSide = 1;
+  const spawnNote = () => {
+    noteSide = -noteSide;
+    const tex = noteTexs[Math.random() < 0.6 ? 0 : 1];
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex.t, transparent: true, depthTest: false }));
+    sp.renderOrder = 20;
+    const p = radio.localToWorld(new THREE.Vector3(noteSide * 0.56, 0.4, 0.4));
+    sp.position.copy(world.worldToLocal(p));
+    sp.scale.setScalar(0.001);
+    world.add(sp);
+    const size = 0.26 + Math.random() * 0.08;
+    notes.push({ s: sp, t: 0, vx: noteSide * (0.15 + Math.random() * 0.2), ph: Math.random() * 6, size });
+    sp.userData.aspect = tex.aspect;
+  };
+
   // 램프 = 다크/라이트 모드 스위치. 켜면 방이 어두워지고 램프에 불이 들어온다 (선택은 기억)
   const lampGlobe = lampObj.getObjectByName('lampGlobe')!;
   let nightTarget = localStorage.getItem('theme') === 'dark' ? 1 : 0;
@@ -1543,6 +1588,31 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
         world.remove(h.s);
         h.s.material.dispose();
         hearts.splice(i, 1);
+      }
+    }
+    // 라디오 음표
+    if (playing) {
+      noteTimer -= dt;
+      if (noteTimer <= 0) {
+        spawnNote();
+        noteTimer = 0.42 + Math.random() * 0.35;
+      }
+    } else noteTimer = 0;
+    for (let i = notes.length - 1; i >= 0; i--) {
+      const n = notes[i];
+      n.t += dt;
+      // 뿅: 살짝 커졌다가 제자리
+      const pop = n.t < 0.18 ? (n.t / 0.18) * 1.25 : n.t < 0.3 ? 1.25 - ((n.t - 0.18) / 0.12) * 0.25 : 1;
+      const asp = n.s.userData.aspect as number;
+      n.s.scale.set(n.size * asp * pop, n.size * pop, 1);
+      n.s.position.y += dt * 0.7;
+      n.s.position.x += (n.vx + Math.sin(n.t * 6 + n.ph) * 0.25) * dt;
+      (n.s.material as THREE.SpriteMaterial).rotation = Math.sin(n.t * 5 + n.ph) * 0.25;
+      (n.s.material as THREE.SpriteMaterial).opacity = 1 - THREE.MathUtils.smoothstep(n.t, 1.1, 1.6);
+      if (n.t > 1.6) {
+        world.remove(n.s);
+        n.s.material.dispose();
+        notes.splice(i, 1);
       }
     }
     // 다크 모드 / 램프
