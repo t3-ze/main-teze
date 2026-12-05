@@ -11,6 +11,15 @@ export async function getStaticPaths() {
 const { entry } = Astro.props;
 const { Content } = await render(entry);
 const d = entry.data;
+/** 링크한 사이트의 파비콘 (구글 파비콘 서비스). 못 찾으면 16px 지구본이 오는데, 그건 화면에서 지운다 */
+const favicon = (href: string) => {
+  try {
+    const u = new URL(href);
+    return /^https?:$/.test(u.protocol) ? `https://www.google.com/s2/favicons?domain=${u.hostname}&sz=64` : '';
+  } catch {
+    return '';
+  }
+};
 const posts = (await getPosts()).filter((p) => mentions(entry.id, p.data.characters));
 const albums = (await getAlbums()).filter((a) => mentions(entry.id, a.data.characters));
 ---
@@ -31,7 +40,14 @@ const albums = (await getAlbums()).filter((a) => mentions(entry.id, a.data.chara
       <div class="platforms" style={`--cols:${Math.min(3, d.platforms.length)}`}>
         {d.platforms.map((p) => (
           <a href={p.url} target="_blank" rel="noopener">
-            <span>{p.platform} {p.note && <small>· {p.note}</small>}</span>
+            <span class="pname">
+              {favicon(p.url) && (
+                <img class="fav" src={favicon(p.url)} alt="" width="16" height="16"
+                  onload="this.naturalWidth > 16 ? this.classList.add('ok') : this.remove()"
+                  onerror="this.remove()" />
+              )}
+              <span class="ptext">{p.platform} {p.note && <small>· {p.note}</small>}</span>
+            </span>
             <span>↗</span>
           </a>
         ))}

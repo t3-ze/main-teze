@@ -144,7 +144,11 @@ img { max-width: 100%; display: block; }
   display: flex; justify-content: space-between; align-items: center; gap: 12px; min-width: 0;
   border: var(--line); padding: 11px 14px; text-decoration: none; font-weight: 600;
 }
-.platforms a > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.platforms .pname { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.platforms .ptext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 파비콘: 제대로 불러왔을 때만 보인다 (못 찾으면 지워지고 텍스트만) */
+.platforms .fav { display: none; width: 16px; height: 16px; flex: none; border-radius: 3px; }
+.platforms .fav.ok { display: block; }
 .platforms a small { font: 11px var(--mono); color: var(--mute); font-weight: 400; }
 .platforms a:hover { background: var(--ink); color: var(--paper); }
 .platforms a:hover small { color: #bbb; }
