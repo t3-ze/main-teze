@@ -39,6 +39,7 @@ const tracks = ((bgm.tracks ?? []) as Track[])
   </head>
   <body>
     <div id="stage" transition:persist="stage" data-items={JSON.stringify(items)}></div>
+    <div id="shelf-overlay" transition:persist="shelf-overlay"></div>
 
     <aside class="player" data-player hidden transition:persist="player" data-tracks={JSON.stringify(tracks)} data-shuffle={bgm.shuffle ? '1' : ''}>
       <div class="panel-bar">

@@ -856,7 +856,9 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   tag.className = 'shelf-tag';
   tag.setAttribute('aria-hidden', 'true');
   tag.innerHTML = '<b></b><small></small>';
-  document.body.append(tagSvg, tag);
+  // 페이지 이동(ClientRouter) 때 body가 교체돼도 살아남는 곳에 붙인다
+  const overlay = document.getElementById('shelf-overlay') ?? document.body;
+  overlay.append(tagSvg, tag);
 
   // 열린 창 ↔ 물건 연결선
   const linkSvg = document.createElementNS(NS, 'svg');
@@ -869,7 +871,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   linkEnd.setAttribute('width', '7');
   linkEnd.setAttribute('height', '7');
   linkSvg.append(linkPath, linkDot, linkEnd);
-  document.body.append(linkSvg);
+  overlay.append(linkSvg);
 
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
