@@ -910,7 +910,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     hovered = obj;
     refreshStyles();
     renderer.domElement.style.cursor = obj ? 'pointer' : '';
-    if (obj) {
+    if (obj && !active) {
       const info = opts.items[keyOf(obj)];
       tag.querySelector('b')!.textContent = info.label;
       tag.querySelector('small')!.textContent = info.sub ?? '';
@@ -945,28 +945,39 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     return { minX, maxX, minY, maxY };
   };
 
+  // 연결선이 붙는 물건 쪽 점 (물건에 고정된 3D 점)
+  const linkAnchor = new THREE.Vector3();
+  const setLinkAnchor = (obj: THREE.Group) => {
+    const b = new THREE.Box3().setFromObject(obj);
+    linkAnchor.set((b.min.x + b.max.x) / 2, b.min.y + (b.max.y - b.min.y) * 0.55, b.max.z);
+    linkAnchor.y -= obj.userData.lift ?? 0;
+    obj.worldToLocal(linkAnchor); // 물건 기준 좌표로 저장 → 들썩여도 붙어 있음
+  };
+  const tmpV = new THREE.Vector3();
+
   const drawLink = () => {
     const panel = active ? document.querySelector<HTMLElement>('main.panel') : null;
     if (!active || !panel || window.innerWidth <= 760) {
       linkSvg.classList.remove('on');
       return;
     }
+    const rect = renderer.domElement.getBoundingClientRect();
+    tmpV.copy(linkAnchor);
+    active.localToWorld(tmpV).project(camera);
+    const ax = rect.left + ((tmpV.x + 1) / 2) * rect.width;
+    const ay = rect.top + ((1 - tmpV.y) / 2) * rect.height;
     const p = panel.getBoundingClientRect();
-    const o = screenRect(active);
-    const ocx = (o.minX + o.maxX) / 2;
-    const right = p.left + p.width / 2 > ocx; // 창이 물건 오른쪽에 있음
-    const ax = right ? o.minX + (o.maxX - o.minX) * 0.82 : o.minX + (o.maxX - o.minX) * 0.18;
-    const ay = o.minY + (o.maxY - o.minY) * 0.45;
-    // 물건이 창 뒤에 가려지면 숨김
-    if (ax > p.left && ax < p.right && ay > p.top && ay < p.bottom) {
+    // 물건 쪽 점이 창 뒤에 가려지거나 카메라 뒤면 숨김
+    if (tmpV.z > 1 || (ax > p.left && ax < p.right && ay > p.top && ay < p.bottom)) {
       linkSvg.classList.remove('on');
       return;
     }
+    // 창 쪽 점: 제목 표시줄 높이에 고정 (물건 쪽 옆면에 붙음)
+    const right = p.left + p.width / 2 > ax;
     const tx = right ? p.left : p.right;
-    const ty = Math.min(Math.max(ay, p.top + 17), p.bottom - 17);
+    const ty = p.top + 17;
     const s = right ? 1 : -1;
-    const room = Math.abs(tx - ax);
-    const dx = Math.min(30, room * 0.35);
+    const dx = Math.min(30, Math.abs(tx - ax) * 0.35);
     const bx = ax + s * dx;
     const by = ay + Math.sign(ty - ay) * Math.min(dx, Math.abs(ty - ay));
     linkPath.setAttribute('points', `${ax},${ay} ${bx},${by} ${bx},${ty} ${tx},${ty}`);
@@ -1111,7 +1122,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     });
     controls.update();
     renderer.render(scene, camera);
-    if (hovered) placeTag();
+    if (hovered && !active) placeTag();
     drawLink();
   };
   tick();
@@ -1137,7 +1148,10 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
         // 선이 다시 그려지는 애니메이션
         linkSvg.classList.remove('on', 'draw');
         void linkSvg.getBoundingClientRect();
-        if (next) linkSvg.classList.add('draw');
+        if (next) {
+          setLinkAnchor(next);
+          linkSvg.classList.add('draw');
+        }
       }
       active = next;
       refreshStyles();
