@@ -137,6 +137,7 @@ content:
     fields:
       - { name: title, label: 플레이어 이름, type: string, default: radio }
       - { name: shuffle, label: 셔플, type: boolean, default: false }
+      - { name: autoplay, label: 자동 재생 (브라우저가 막으면 첫 클릭 때 시작), type: boolean, default: true }
       - name: tracks
         label: 곡 목록
         description: 음악 파일을 올리거나, 외부 mp3 주소를 넣어주세요 (둘 다 있으면 파일 우선)

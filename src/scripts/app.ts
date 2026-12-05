@@ -36,6 +36,7 @@ function boot() {
     try {
       const tracks: Track[] = JSON.parse(stage.dataset.tracks || '[]');
       player = createPlayer(tracks, !!stage.dataset.shuffle, (st) => scene?.setRadioState(st));
+      if (stage.dataset.autoplay) player.autoplay();
       scene = createShelfScene(stage, {
         items: JSON.parse(stage.dataset.items || '{}'),
         onSelect: (key) => {

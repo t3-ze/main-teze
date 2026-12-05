@@ -43,7 +43,7 @@ const tracks = ((bgm.tracks ?? []) as Track[])
     <ClientRouter fallback="swap" />
   </head>
   <body>
-    <div id="stage" transition:persist="stage" data-items={JSON.stringify(items)} data-tracks={JSON.stringify(tracks)} data-shuffle={bgm.shuffle ? '1' : ''}></div>
+    <div id="stage" transition:persist="stage" data-items={JSON.stringify(items)} data-tracks={JSON.stringify(tracks)} data-shuffle={bgm.shuffle ? '1' : ''} data-autoplay={(bgm as { autoplay?: boolean }).autoplay === false ? '' : '1'}></div>
     <div id="shelf-overlay" transition:persist="shelf-overlay"></div>
 
 

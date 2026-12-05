@@ -1,6 +1,7 @@
 {
   "title": "radio",
   "shuffle": true,
+  "autoplay": true,
   "tracks": [
     {
       "title": "Bit Quest",

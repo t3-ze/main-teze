@@ -180,6 +180,7 @@ export function createPlayer(tracksIn: Track[], shuffle: boolean, onChange: (s: 
   let idx = 0;
   let started = false;
   let failed = false;
+  let resumedAt = -1e9;
 
   const saved = Number(localStorage.getItem('bgm-volume'));
   let volume = VOLUMES.includes(saved) ? saved : 0.5;
@@ -234,8 +235,28 @@ export function createPlayer(tracksIn: Track[], shuffle: boolean, onChange: (s: 
       if (!started && tracks.length) load(0, true);
       else emit();
     },
+    /**
+     * 페이지에 들어오자마자 재생. 브라우저가 소리 자동재생을 막으면
+     * 방문자가 처음 클릭/키를 누르는 순간 이어서 튼다.
+     */
+    autoplay() {
+      if (!tracks.length || started) return;
+      load(0, true);
+      const kick = () => {
+        window.removeEventListener('pointerdown', kick, true);
+        window.removeEventListener('keydown', kick, true);
+        if (cur && !cur.isPlaying()) {
+          resumedAt = performance.now();
+          cur.play();
+        }
+      };
+      window.addEventListener('pointerdown', kick, true);
+      window.addEventListener('keydown', kick, true);
+    },
     playPause() {
       if (!tracks.length) return;
+      // 첫 클릭이 바로 재생 버튼이면, 방금 자동으로 틀어준 걸 다시 끄지 않게
+      if (performance.now() - resumedAt < 800) return emit();
       if (!started || !cur) return load(idx, true);
       if (cur.isPlaying()) cur.pause();
       else cur.play();
