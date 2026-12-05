@@ -902,7 +902,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     const needW = 13;
     const dH = needH / 2 / Math.tan(vFov / 2);
     const dW = needW / 2 / (Math.tan(vFov / 2) * aspect);
-    return Math.max(dH, dW) * 1.08;
+    return Math.max(dH, dW) * 1.6; // 기본 화면에서 선반이 세로의 60% 정도
   };
   const placeCamera = (dist: number, az = HOME.az, el = HOME.el) => {
     camera.position.set(
