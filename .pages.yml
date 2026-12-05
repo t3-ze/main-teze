@@ -125,6 +125,7 @@ content:
         fields:
           - { name: image, label: 이미지, type: image, required: true }
           - { name: caption, label: 캡션, type: string }
+          - { name: blur, label: 블러 처리 (누르면 보임), type: boolean, default: false }
       - { name: draft, label: 비공개, type: boolean, default: false }
       - { name: body, label: 메모, type: rich-text }
 

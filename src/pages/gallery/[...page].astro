@@ -17,9 +17,10 @@ const imageTotal = (await getAlbums()).reduce((n, a) => n + a.data.images.length
   <div class="grid">
     {albums.map((a) => {
       const cover = a.data.images[0]?.image;
+      const veiled = a.data.images[0]?.blur;
       return (
         <a class="card" href={url(`/gallery/${a.id}`)}>
-          <div class="thumb" style="aspect-ratio:1">
+          <div class:list={['thumb', { veiled }]} style="aspect-ratio:1">
             {cover ? <img src={url(cover)} alt="" loading="lazy" /> : <span class="noimg">empty</span>}
           </div>
           <div class="cap">▢ {a.data.title}</div>

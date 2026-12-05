@@ -115,6 +115,13 @@ function boot() {
 
   document.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
+    // 블러 처리한 이미지는 첫 클릭에 가림막만 걷는다
+    const veiled = t.closest<HTMLElement>('.shot.veiled');
+    if (veiled) {
+      veiled.classList.remove('veiled');
+      veiled.querySelector('.veil')?.remove();
+      return;
+    }
     const img = t.closest<HTMLImageElement>('[data-zoom]');
     const lb = document.querySelector<HTMLElement>('[data-lightbox]');
     if (img && lb) {

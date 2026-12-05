@@ -166,6 +166,19 @@ img { max-width: 100%; display: block; }
 .photos { columns: 2 180px; column-gap: 12px; }
 .photos figure { break-inside: avoid; margin: 0 0 12px; }
 .photos img { border: var(--line); cursor: zoom-in; width: 100%; }
+/* 블러 처리한 이미지: 누르기 전까지 흐리게 */
+.shot { position: relative; overflow: hidden; border: var(--line); }
+.shot img { border: 0; display: block; transition: filter .25s; }
+.veiled img { filter: blur(22px) grayscale(.4); transform: scale(1.08); }
+.thumb.veiled { overflow: hidden; }
+.veil {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  background: none; border: 0; color: var(--ink); font: 11px/1 var(--mono);
+}
+.veil::before { content: ''; position: absolute; inset: 0; background: radial-gradient(var(--paper) 1px, transparent 1.2px) 0 0 / 4px 4px; opacity: .55; }
+.veil { z-index: 1; }
+.veil span { position: relative; background: var(--paper); border: var(--line); padding: 5px 9px; }
+.veil:hover span { background: var(--ink); color: var(--paper); }
 .photos figcaption { font: 11px/1.5 var(--mono); color: var(--mute); margin-top: 4px; }
 .lightbox {
   position: fixed; inset: 0; z-index: 50; background: rgba(255,255,255,.96);

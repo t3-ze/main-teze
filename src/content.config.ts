@@ -59,7 +59,7 @@ const gallery = defineCollection({
     description: str,
     characters: strList,
     images: z
-      .array(z.object({ image: z.string(), caption: str }))
+      .array(z.object({ image: z.string(), caption: str, blur: z.boolean().nullish().transform((v) => !!v) }))
       .optional()
       .nullable()
       .transform((v) => (v ?? []).filter((i) => i.image)),
