@@ -102,7 +102,7 @@ img { max-width: 100%; display: block; }
 
 .prose { margin-top: 18px; word-break: keep-all; overflow-wrap: anywhere; }
 .prose p { margin: 0 0 1em; }
-.prose h2, .prose h3 { font-family: var(--heading, var(--sans)); font-size: 16px; margin: 1.8em 0 .6em; }
+.prose h1, .prose h2, .prose h3, .prose h4 { font-family: var(--heading, var(--sans)); font-size: 16px; margin: 1.8em 0 .6em; }
 .prose img { border: var(--line); margin: 1.2em 0; }
 .prose blockquote { margin: 1em 0; padding: 2px 0 2px 14px; border-left: 3px solid var(--ink); }
 .prose code { font: 12px var(--mono); background: #f2f2f2; padding: 1px 4px; }
@@ -116,7 +116,7 @@ img { max-width: 100%; display: block; }
 .rows a:hover { background: var(--ink); color: var(--paper); }
 .rows a:hover .meta { color: #bbb; }
 .rows .t { flex: 1; min-width: 0; }
-.rows .t b { display: block; font-weight: 600; }
+.rows .t b { display: block; font-weight: 600; font-family: var(--heading, var(--sans)); }
 .rows .t span { display: block; font-size: 12px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rows a:hover .t span { color: #bbb; }
 .rows .arrow { font: 12px var(--mono); }
@@ -132,7 +132,7 @@ img { max-width: 100%; display: block; }
 .card:hover .thumb img { filter: grayscale(1) contrast(1.2); }
 .card:hover .thumb { outline: 2px solid var(--ink); outline-offset: -1px; }
 .card .noimg { font: 11px var(--mono); color: var(--mute); }
-.card .cap { margin-top: 8px; font-weight: 600; font-size: 13px; line-height: 1.4; }
+.card .cap { margin-top: 8px; font-weight: 600; font-family: var(--heading, var(--sans)); font-size: 13px; line-height: 1.4; }
 .card .sub { font: 11px/1.5 var(--mono); color: var(--mute); }
 
 /* 플랫폼 링크 버튼 */
