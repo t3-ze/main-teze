@@ -509,11 +509,12 @@ function openBook() {
 
 /* ---- 장식 (클릭 안 됨) ---- */
 
-function standingBooks(n: number, seed = 1) {
+function standingBooks(n: number, seed = 1, leanSide: 'left' | 'right' = 'right') {
   const o = new THREE.Group();
   let x = 0;
   let r = seed;
   const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+  const heights: number[] = [];
   for (let i = 0; i < n; i++) {
     const t = 0.12 + rnd() * 0.14;
     const h = 1.0 + rnd() * 0.45;
@@ -522,13 +523,22 @@ function standingBooks(n: number, seed = 1) {
     o.add(b);
     // 책등 띠
     o.add(box(t + 0.002, 0.04, 0.005, x + t / 2, h * 0.82, d / 2 + 0.003, { cast: false }));
+    heights.push(h);
     x += t + 0.01;
   }
-  // 기울어진 한 권
+  // 기울어진 한 권 — 윗부분이 옆 책에 기대도록 (바깥으로 넘어가지 않게)
   // 선(edges)을 만들기 전에 지오메트리를 옮겨야 선이 책과 같이 움직인다
-  const lean = part(new THREE.BoxGeometry(0.16, 1.2, 0.8).translate(0.08, 0.6, 0));
-  lean.position.set(x + 0.02, 0, 0);
-  lean.rotation.z = -0.32;
+  const T = 0.16;
+  const H = 1.2;
+  const A = 0.32;
+  const left = leanSide === 'left';
+  const geo = new THREE.BoxGeometry(T, H, 0.8).translate(left ? -T / 2 : T / 2, H / 2, 0); // 바닥 모서리가 회전축
+  const lean = part(geo);
+  // 기대는 책이 더 낮으면 그 책의 윗모서리에, 아니면 기운 책의 윗모서리가 닿는다
+  const hn = left ? heights[0] : heights[n - 1];
+  const reach = Math.min(H * Math.sin(A), hn * Math.tan(A)) + 0.004;
+  lean.position.set(left ? -reach : x - 0.01 + reach, 0, 0);
+  lean.rotation.z = left ? -A : A;
   o.add(lean);
   return o;
 }
@@ -1061,7 +1071,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   // 3단
   addItem(at(bear(), xL + 1.15, top(2), 0.1, 0.35), 'about');
   addItem(at(figures(), 1.7, top(2), 0.2, -0.1), 'characters');
-  addItem(at(standingBooks(5, 11), 2.9, top(2), -0.4));
+  addItem(at(standingBooks(5, 11, 'left'), 2.9, top(2), -0.4));
   // 매달린 박스의 바닥(보조 선반) 위
   addItem(at(filmCamera(), 1.45, 8.75 + 0.09, 0.1, -0.25), 'gallery');
   addItem(at(mug(), 3.05, 8.75 + 0.09, 0.2));
