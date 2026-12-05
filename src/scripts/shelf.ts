@@ -34,6 +34,82 @@ const fillWhite = new THREE.MeshBasicMaterial({
   polygonOffsetFactor: 1,
   polygonOffsetUnits: 1,
 });
+
+/* 디더링 음영: 빛을 덜 받는 면일수록 검은 픽셀이 많아진다 (Bayer 8x8) */
+const DITHER_GLSL = /* glsl */ `
+  uniform float uPix;
+  float bayer2(vec2 a) { a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
+  float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
+  float bayer8(vec2 a) { return bayer4(0.5 * a) * 0.25 + bayer2(a); }
+  float ditherTh() { return bayer8(floor(gl_FragCoord.xy / uPix)) * 0.96 + 0.02; }
+`;
+export const ditherUniforms = {
+  uPix: { value: 2 },
+  uLight: { value: new THREE.Vector3(-0.55, 0.75, 0.55).normalize() }, // 앞-왼쪽-위에서 오는 빛
+};
+function makeShadeMaterial(opts: { ao: number; strength: number }) {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
+    uniforms: {
+      ...ditherUniforms,
+      uAO: { value: opts.ao },
+      uStrength: { value: opts.strength },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vN;
+      varying vec3 vW;
+      void main() {
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vW = w.xyz;
+        vN = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: /* glsl */ `
+      ${DITHER_GLSL}
+      uniform vec3 uLight;
+      uniform float uAO;
+      uniform float uStrength;
+      varying vec3 vN;
+      varying vec3 vW;
+      void main() {
+        vec3 n = normalize(vN);
+        if (!gl_FrontFacing) n = -n;
+        float ndl = dot(n, uLight);
+        // 빛을 정면으로 받으면 0, 등지면 uStrength
+        float d = smoothstep(0.45, -0.55, ndl) * uStrength;
+        // 선반 안쪽 깊숙한 곳(뒤쪽)은 살짝 어둡게
+        d += uAO * smoothstep(0.6, -1.6, vW.z) * 0.22 * step(vW.y, 10.4);
+        if (d > ditherTh()) gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        else gl_FragColor = vec4(1.0);
+      }`,
+  });
+}
+const fillShade = makeShadeMaterial({ ao: 0, strength: 0.42 });
+const fillShadeShelf = makeShadeMaterial({ ao: 1, strength: 0.34 });
+
+/** 물건 아래 접지 그림자 (빛 반대쪽으로 살짝 밀린 디더링 타원) */
+const contactMat = new THREE.ShaderMaterial({
+  polygonOffset: true,
+  polygonOffsetFactor: -2,
+  polygonOffsetUnits: -2,
+  uniforms: { ...ditherUniforms },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */ `
+    ${DITHER_GLSL}
+    varying vec2 vUv;
+    void main() {
+      float r = length(vUv - 0.5) * 2.0;
+      float d = (1.0 - smoothstep(0.1, 1.0, r)) * 0.45;
+      if (d <= ditherTh()) discard;
+      gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+    }`,
+});
+
 const fillBlack = fillWhite.clone();
 fillBlack.color.set(0x000000);
 const fillInk = fillBlack.clone(); // 눈, 단추 등 항상 검은 부분
@@ -85,7 +161,7 @@ interface PartOpts {
 
 function part(geo: THREE.BufferGeometry, o: PartOpts = {}): THREE.Mesh {
   const { outline = false, edges = true, threshold = 28, ink = false, cast = true } = o;
-  const mesh = new THREE.Mesh(geo, ink ? fillInk : fillWhite);
+  const mesh = new THREE.Mesh(geo, ink ? fillInk : fillShade);
   mesh.castShadow = cast;
   mesh.userData.isPart = true;
   mesh.userData.ink = ink;
@@ -735,7 +811,11 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   /* 선반 + 물건 */
   const world = new THREE.Group();
   scene.add(world);
-  world.add(buildShelf());
+  const shelf = buildShelf();
+  shelf.traverse((c) => {
+    if (c.userData.isPart && !c.userData.ink) (c as THREE.Mesh).material = fillShadeShelf;
+  });
+  world.add(shelf);
 
   const clickable: THREE.Group[] = [];
   const addItem = (obj: THREE.Group, board?: ItemKey) => {
@@ -777,11 +857,31 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   addItem(at(vasePlant(), 2.6, top(3), 0.1));
   addItem(at(cassetteRadio(), 0.55, top(3), 0.2, 0.05), 'bgm');
 
+  /* 접지 그림자 */
+  const contactGeo = new THREE.PlaneGeometry(1, 1);
+  contactGeo.rotateX(-Math.PI / 2);
+  const lightXZ = new THREE.Vector2(ditherUniforms.uLight.value.x, ditherUniforms.uLight.value.z).normalize();
+  world.updateMatrixWorld(true);
+  for (const obj of world.children.slice(1)) {
+    const b = new THREE.Box3().setFromObject(obj);
+    const size = b.getSize(new THREE.Vector3());
+    const c = b.getCenter(new THREE.Vector3());
+    const sh = new THREE.Mesh(contactGeo, contactMat);
+    sh.raycast = noRaycast;
+    const sx = size.x * 1.1 + 0.12;
+    const sz = size.z * 1.1 + 0.12;
+    // 빛 반대 방향(뒤-오른쪽)으로 살짝 밀기
+    const push = Math.min(size.y, 1.2) * 0.25;
+    sh.position.set(c.x - lightXZ.x * push, b.min.y + 0.004, c.z - lightXZ.y * push);
+    sh.scale.set(sx, 1, sz);
+    world.add(sh);
+  }
+
   /* 재질 교체 (hover 반전) */
   const setInverted = (obj: THREE.Object3D, on: boolean) => {
     obj.traverse((c) => {
       if (c.userData.isPart) {
-        (c as THREE.Mesh).material = c.userData.ink ? (on ? fillWhite : fillInk) : on ? fillBlack : fillWhite;
+        (c as THREE.Mesh).material = c.userData.ink ? (on ? fillWhite : fillInk) : on ? fillBlack : fillShade;
       } else if (c.userData.isLine) {
         (c as LineSegments2).material = on ? lineWhite : lineBlack;
       }
@@ -827,6 +927,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
     hullUniforms.uRes.value.copy(res);
     hullUniforms.uWidth.value = HULL_PX * dpr;
     pixUniform.value = Math.round(2 * dpr);
+    ditherUniforms.uPix.value = Math.round(2 * dpr);
   };
   resize();
   // 시작: 약간 멀리서 줌인
