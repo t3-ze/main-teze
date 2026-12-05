@@ -8,12 +8,12 @@ import Base from '../layouts/Base.astro';
   <div class="gb" data-guestbook>
     <form class="gb-form" data-form>
       <input class="search-input gb-name" name="name" maxlength="20" placeholder="이름" autocomplete="nickname" required />
-      <textarea class="search-input gb-msg" name="message" maxlength="500" rows="4" placeholder="남길 말 (500자까지)" required></textarea>
+      <textarea class="search-input gb-msg" name="message" maxlength="1000" rows="4" placeholder="남길 말 (1000자까지)" required></textarea>
       <!-- 봇 거르기: 사람에겐 안 보이는 칸 -->
       <input class="gb-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
       <div class="gb-row">
         <span class="meta" data-status></span>
-        <span class="meta gb-count" data-count>0 / 500</span>
+        <span class="meta gb-count" data-count>0 / 1000</span>
         <button type="submit" class="gb-send">보내기</button>
       </div>
     </form>
@@ -58,7 +58,7 @@ import Base from '../layouts/Base.astro';
     let loaded = 0;
 
     nameIn.value = localStorage.getItem('gb-name') ?? '';
-    msgIn.addEventListener('input', () => (count.textContent = `${msgIn.value.length} / 500`));
+    msgIn.addEventListener('input', () => (count.textContent = `${msgIn.value.length} / 1000`));
 
     const row = (e: Entry) =>
       `<li><div class="gb-head"><b>${esc(e.name)}</b><span class="meta">${fmt(e.created_at)}</span></div><p>${esc(e.message)}</p></li>`;
@@ -106,7 +106,7 @@ import Base from '../layouts/Base.astro';
         localStorage.setItem('gb-name', name);
         localStorage.setItem('gb-last', String(Date.now()));
         msgIn.value = '';
-        count.textContent = '0 / 500';
+        count.textContent = '0 / 1000';
         status.textContent = '남겼어요!';
         await load(true);
       } catch {
