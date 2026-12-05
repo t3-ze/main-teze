@@ -642,53 +642,63 @@ function mug() {
   return o;
 }
 
-/** 웅크려 자는 고양이 — 머리(catHead)·꼬리(catTail)·눈(catEyesOpen/Closed)은 반응용으로 이름을 붙여 둠 */
+/** 웅크려 자는 까만 고양이 (동그란 큰 눈 · 뾰족 귀 · 긴 꼬리)
+ *  머리(catHead)·꼬리(catTail)·눈(catEyesOpen/Closed)은 반응용으로 이름을 붙여 둠. 얼굴은 -x 쪽 */
 function cat() {
   const o = new THREE.Group();
-  const body = sphere(0.4);
+  const INK = { ink: true };
+  const body = sphere(0.3, INK);
   body.name = 'catBody';
-  body.scale.set(1.25, 0.62, 0.95);
-  body.position.set(0, 0.25, 0);
-  // 앞발 두 개 (머리 아래로 살짝 나옴)
-  const pawL = capsule(0.07, 0.14);
-  pawL.rotation.z = Math.PI / 2;
-  pawL.position.set(-0.42, 0.07, 0.2);
+  body.scale.set(1.15, 0.7, 0.95);
+  body.position.set(0.05, 0.21, 0);
+  // 앞발 (머리 밑에 모은 동글동글한 발)
+  const pawL = sphere(0.075, INK);
+  pawL.scale.set(1.3, 0.8, 1);
+  pawL.position.set(-0.36, 0.055, 0.1);
   const pawR = pawL.clone(true);
-  pawR.position.z = 0.04;
-  // 머리: 목을 축으로 들어 올릴 수 있게 그룹
+  pawR.position.z = -0.06;
+  // 머리: 몸보다 큰 동그란 머리 — 목을 축으로 들어 올림
   const headG = new THREE.Group();
   headG.name = 'catHead';
-  headG.position.set(-0.3, 0.28, 0.1);
-  const head = sphere(0.22);
-  head.scale.set(1, 0.88, 0.95);
-  head.position.set(-0.16, 0.02, 0.04);
+  headG.position.set(-0.18, 0.2, 0.02);
+  const head = sphere(0.27, INK);
+  head.scale.set(0.95, 0.9, 1);
+  head.position.set(-0.2, 0.02, 0);
   const ear = (z: number) => {
-    const e = cyl(0, 0.085, 0.15, 12);
-    e.position.set(-0.13, 0.22, 0.04 + z);
-    e.rotation.x = z * 1.6;
+    const e = new THREE.Group();
+    const outer = cyl(0, 0.1, 0.2, 12, INK);
+    const inner = cyl(0, 0.055, 0.12, 12, { cast: false });
+    inner.position.set(-0.035, -0.02, 0);
+    e.add(outer, inner);
+    e.position.set(-0.17, 0.25, z);
+    e.rotation.set(z * 1.4, 0, -0.15);
     return e;
   };
-  const nose = sphere(0.022, { ink: true });
-  nose.position.set(-0.37, 0.0, 0.05);
-  // 눈: 감은 눈(곡선) / 뜬 눈(점)
+  // 감은 눈: 흰 곡선 / 뜬 눈: 흰 테두리 + 까만 눈동자 (큼직하게)
   const closed = new THREE.Group();
   closed.name = 'catEyesClosed';
   const open = new THREE.Group();
   open.name = 'catEyesOpen';
-  for (const z of [-0.07, 0.15]) {
-    closed.add(tube([V(-0.33, 0.07, z - 0.04), V(-0.355, 0.05, z), V(-0.33, 0.07, z + 0.04)], 0.008, { cast: false }));
-    const eye = sphere(0.03, { ink: true });
-    eye.position.set(-0.34, 0.07, z);
-    open.add(eye);
+  for (const z of [-0.11, 0.11]) {
+    closed.add(tube([V(-0.43, 0.06, z - 0.065), V(-0.462, 0.025, z), V(-0.43, 0.06, z + 0.065)], 0.012, { cast: false }));
+    const white = cyl(0.095, 0.095, 0.02, 24, { cast: false });
+    white.rotation.z = Math.PI / 2;
+    white.scale.set(1, 1, 0.85);
+    white.position.set(-0.445, 0.04, z);
+    const pupil = cyl(0.065, 0.065, 0.02, 24, { ...INK, cast: false });
+    pupil.rotation.z = Math.PI / 2;
+    pupil.scale.set(1, 1, 0.8);
+    pupil.position.set(-0.458, 0.035, z);
+    open.add(white, pupil);
   }
   open.visible = false;
-  headG.add(head, ear(-0.1), ear(0.14), nose, closed, open);
-  // 꼬리: 엉덩이에서 몸을 감싸 앞쪽으로 (밑동을 축으로 흔듦)
+  headG.add(head, ear(-0.13), ear(0.13), closed, open);
+  // 꼬리: 엉덩이에서 몸을 감싸 앞쪽으로 길게 (밑동을 축으로 흔듦)
   const tailG = new THREE.Group();
   tailG.name = 'catTail';
-  tailG.position.set(0.46, 0.12, -0.12);
+  tailG.position.set(0.36, 0.08, -0.08);
   tailG.add(
-    tube([V(0, 0, 0), V(0.1, -0.02, 0.22), V(-0.05, -0.04, 0.42), V(-0.35, -0.05, 0.48), V(-0.6, -0.04, 0.4)], 0.055),
+    tube([V(0, 0, 0), V(0.12, -0.02, 0.2), V(0.0, -0.03, 0.4), V(-0.3, -0.035, 0.44), V(-0.55, -0.03, 0.36)], 0.05, INK),
   );
   o.add(body, pawL, pawR, headG, tailG);
   return o;
@@ -1401,6 +1411,9 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   addItem(at(potPlant(0.95), xL + 2.75, top(0), 0.1));
   // 책등에 최신 포스트 제목 → 한 권씩 클릭 대상
   registerParts(addItem(at(standingBooks(8, 3, 'right', opts.books), 1.5, top(0) + 0.09, -0.05)));
+  // 아래 칸 상자 안, 책 옆에서 자는 까만 고양이
+  const catObj = addItem(at(cat(), 3.0, top(0) + 0.09, 0.0, 1.15), 'cat');
+  catObj.scale.setScalar(1.5);
   addItem(at(lyingBooks(), 2.2, top(0) + 1.9, 0.1, 0.15));
 
   // 2단
@@ -1426,8 +1439,6 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   const lampObj = addItem(at(snowGlobe(), xL + 1.1, top(3), -0.1), 'lamp');
   lampObj.scale.setScalar(GLOBE_SCALE);
   addItem(at(vasePlant(), 2.6, top(3), 0.1));
-  const catObj = addItem(at(cat(), -1.3, top(3), 0.3, -0.35), 'cat');
-  catObj.scale.setScalar(1.15);
   const radioScreen = createRadioScreen();
   const radio = addItem(at(cassetteRadio(radioScreen), 0.55, top(3), 0.2, 0.05), 'bgm');
   // 라디오 버튼들도 클릭 대상으로 등록 (라디오보다 뒤에 둬야 반전 표시가 덮어써짐)
