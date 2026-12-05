@@ -588,8 +588,9 @@ export interface RadioState {
   flash?: string; // 잠깐 띄울 문구 (볼륨 등)
 }
 function createRadioScreen() {
-  const W = 320;
-  const H = 40;
+  // 해상도를 높이고 글자는 그대로 → 화면 대비 글자 크기가 절반
+  const W = 640;
+  const H = 96;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -606,10 +607,10 @@ function createRadioScreen() {
   let offset = 0;
   let lastKey = '';
   const FONT = '600 24px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
-  const AREA_X = 40;
+  const AREA_X = 50;
 
   const text = () => {
-    if (!state.total) return 'NO TRACKS  ·  Pages CMS → BGM 에서 곡을 추가하세요';
+    if (!state.total) return '아직 곡이 없어요  ·  Pages CMS → BGM 에서 곡을 추가해 주세요';
     const n = `${String(state.index + 1).padStart(2, '0')}/${String(state.total).padStart(2, '0')}`;
     return `${n}  ${state.title}${state.artist ? ' — ' + state.artist : ''}`;
   };
@@ -621,9 +622,9 @@ function createRadioScreen() {
     const tw = ctx.measureText(msg).width;
     const areaW = W - AREA_X - 8;
     const scroll = !flashing && tw > areaW;
-    if (scroll && state.playing) offset += dt * 38;
+    if (scroll && state.playing) offset += dt * 60;
     if (!scroll) offset = 0;
-    const gap = 60;
+    const gap = 80;
     const px = Math.floor(offset) % (tw + gap);
     const key = `${msg}|${scroll ? px : 0}|${state.playing}|${flashing}`;
     if (key === lastKey) return;
@@ -635,15 +636,15 @@ function createRadioScreen() {
     // 왼쪽 상태 아이콘
     if (state.playing) {
       ctx.beginPath();
-      ctx.moveTo(12, 11);
-      ctx.lineTo(26, 20);
-      ctx.lineTo(12, 29);
+      ctx.moveTo(20, H / 2 - 10);
+      ctx.lineTo(35, H / 2);
+      ctx.lineTo(20, H / 2 + 10);
       ctx.fill();
     } else {
-      ctx.fillRect(12, 11, 5, 18);
-      ctx.fillRect(21, 11, 5, 18);
+      ctx.fillRect(20, H / 2 - 10, 5, 20);
+      ctx.fillRect(30, H / 2 - 10, 5, 20);
     }
-    ctx.fillRect(AREA_X - 6, 6, 2, H - 12);
+    ctx.fillRect(AREA_X - 8, H / 2 - 16, 2, 32);
     // 글자 (영역 밖은 잘라냄)
     ctx.save();
     ctx.beginPath();
@@ -662,6 +663,12 @@ function createRadioScreen() {
       const v = d[i] < 140 ? 0 : 255;
       d[i] = d[i + 1] = d[i + 2] = v;
       d[i + 3] = 255;
+      // 안쪽으로 파인 느낌: 위·왼쪽 가장자리에 디더링 그림자
+      const cx = (i >> 2) % W;
+      const cy = ((i >> 2) / W) | 0;
+      const e = Math.min(cy, cx * 1.6);
+      const on = e < 4 ? (cx + cy) % 2 === 0 : e < 9 ? cx % 2 === 0 && cy % 2 === 0 : false;
+      if (on) d[i] = d[i + 1] = d[i + 2] = 0;
     }
     ctx.putImageData(img, 0, 0);
     tex.needsUpdate = true;
@@ -693,12 +700,28 @@ function cassetteRadio(screen: RadioScreen) {
   const BH = 0.95;
   const BD = 0.5;
   const fz = BD / 2;
-  o.add(box(BW, BH, BD, 0, BH / 2, 0));
-  // LCD 베젤 + 화면
-  o.add(box(1.38, 0.26, 0.03, 0, 0.76, fz + 0.015));
-  const sh = 0.17;
-  const lcd = new THREE.Mesh(new THREE.PlaneGeometry(sh * screen.aspect * 0.97, sh), screen.mat);
-  lcd.position.set(0, 0.76, fz + 0.031);
+  // 몸통 — 앞면에 LCD 창이 안쪽으로 파여 있다
+  const LW = 1.38;
+  const LH = 0.24;
+  const LY = 0.76;
+  const DEPTH = 0.06; // 파인 깊이
+  const shape = new THREE.Shape();
+  shape.moveTo(-BW / 2, 0);
+  shape.lineTo(BW / 2, 0);
+  shape.lineTo(BW / 2, BH);
+  shape.lineTo(-BW / 2, BH);
+  shape.lineTo(-BW / 2, 0);
+  const hole = new THREE.Path();
+  roundedRectPath(hole, -LW / 2, LY - LH / 2, LW, LH, 0.035);
+  shape.holes.push(hole);
+  const bodyGeo = new THREE.ExtrudeGeometry(shape, { depth: BD, bevelEnabled: false, curveSegments: 6 });
+  bodyGeo.translate(0, 0, -BD / 2);
+  o.add(part(bodyGeo, { threshold: 30 }));
+  // 파인 창의 바닥(뒤판)
+  o.add(box(LW, LH, BD - DEPTH, 0, LY, -DEPTH / 2, { edges: false }));
+  const sh = LH - 0.02;
+  const lcd = new THREE.Mesh(new THREE.PlaneGeometry(sh * screen.aspect, sh), screen.mat);
+  lcd.position.set(0, LY, fz - DEPTH + 0.002);
   lcd.raycast = noRaycast;
   o.add(lcd);
   // 스피커 2개
@@ -770,9 +793,21 @@ function cassetteRadio(screen: RadioScreen) {
   vol.add(knob, mark);
   o.add(vol);
   // 손잡이
-  o.add(rod(V(-0.72, BH, -0.12), V(-0.72, BH + 0.24, -0.12), 0.025));
-  o.add(rod(V(0.25, BH, -0.12), V(0.25, BH + 0.24, -0.12), 0.025));
-  o.add(rod(V(-0.72, BH + 0.24, -0.12), V(0.25, BH + 0.24, -0.12), 0.03));
+  // 손잡이 — 모서리가 둥글게 휜 하나의 관
+  {
+    const z = -0.12;
+    const x0 = -0.72;
+    const x1 = 0.25;
+    const top = BH + 0.24;
+    const r = 0.1;
+    const path = new THREE.CurvePath<THREE.Vector3>();
+    path.add(new THREE.LineCurve3(V(x0, BH - 0.02, z), V(x0, top - r, z)));
+    path.add(new THREE.QuadraticBezierCurve3(V(x0, top - r, z), V(x0, top, z), V(x0 + r, top, z)));
+    path.add(new THREE.LineCurve3(V(x0 + r, top, z), V(x1 - r, top, z)));
+    path.add(new THREE.QuadraticBezierCurve3(V(x1 - r, top, z), V(x1, top, z), V(x1, top - r, z)));
+    path.add(new THREE.LineCurve3(V(x1, top - r, z), V(x1, BH - 0.02, z)));
+    o.add(part(new THREE.TubeGeometry(path, 64, 0.028, 12, false), { outline: true, edges: false }));
+  }
   // 안테나
   o.add(rod(V(0.75, BH, -0.18), V(1.05, BH + 1.05, -0.25), 0.012));
   return o;

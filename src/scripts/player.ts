@@ -94,7 +94,7 @@ export function createPlayer(tracksIn: Track[], shuffle: boolean, onChange: (s: 
       audio.volume = v;
       localStorage.setItem('bgm-volume', String(v));
       const n = VOLUMES.indexOf(v) + 1;
-      return `VOLUME  ${'■'.repeat(n)}${'□'.repeat(VOLUMES.length - n)}  ${Math.round(v * 100)}%`;
+      return `볼륨  ${'■'.repeat(n)}${'□'.repeat(VOLUMES.length - n)}  ${Math.round(v * 100)}%`;
     },
   };
 }
