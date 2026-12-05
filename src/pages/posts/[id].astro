@@ -5,7 +5,7 @@ import { getPosts, getCharacters, linkedCharacters } from '../../lib/data';
 import { url, fmtDate } from '../../lib/url';
 
 export async function getStaticPaths() {
-  return (await getPosts()).map((p) => ({ params: { id: p.id }, props: { entry: p } }));
+  return (await getPosts()).map((p) => ({ params: { id: p.id.normalize('NFC') }, props: { entry: p } }));
 }
 const { entry } = Astro.props;
 const { Content } = await render(entry);

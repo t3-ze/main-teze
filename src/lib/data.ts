@@ -22,8 +22,8 @@ export async function getAlbums() {
 /** 포스트/앨범이 가리키는 캐릭터 엔트리들 */
 export function linkedCharacters(refs: string[], chars: CollectionEntry<'characters'>[]) {
   const ids = refs.map(refId);
-  return chars.filter((c) => ids.includes(c.id));
+  return chars.filter((c) => ids.includes(c.id.normalize('NFC')));
 }
 export function mentions(charId: string, refs: string[]) {
-  return refs.map(refId).includes(charId);
+  return refs.map(refId).includes(charId.normalize('NFC'));
 }

@@ -5,7 +5,7 @@ import { getAlbums, getCharacters, linkedCharacters } from '../../lib/data';
 import { url, fmtDate } from '../../lib/url';
 
 export async function getStaticPaths() {
-  return (await getAlbums()).map((a) => ({ params: { id: a.id }, props: { entry: a } }));
+  return (await getAlbums()).map((a) => ({ params: { id: a.id.normalize('NFC') }, props: { entry: a } }));
 }
 const { entry } = Astro.props;
 const { Content } = await render(entry);

@@ -6,7 +6,7 @@ import { url, fmtDate } from '../../lib/url';
 
 export async function getStaticPaths() {
   const chars = await getCharacters();
-  return chars.map((c) => ({ params: { id: c.id }, props: { entry: c } }));
+  return chars.map((c) => ({ params: { id: c.id.normalize('NFC') }, props: { entry: c } }));
 }
 const { entry } = Astro.props;
 const { Content } = await render(entry);
