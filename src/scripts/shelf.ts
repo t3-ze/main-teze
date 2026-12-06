@@ -1718,7 +1718,10 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   el.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'mouse') setHover(pick(e.clientX, e.clientY));
   });
-  el.addEventListener('pointerleave', () => setHover(null));
+  // 터치는 손을 떼면 pointerleave가 자동으로 와서 이름표가 지워짐 → 마우스일 때만
+  el.addEventListener('pointerleave', (e) => {
+    if (e.pointerType === 'mouse') setHover(null);
+  });
   el.addEventListener('pointerdown', (e) => {
     downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
   });
