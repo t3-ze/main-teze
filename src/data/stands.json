@@ -1,3 +1,24 @@
 {
-  "stands": []
+  "stands": [
+    {
+      "image": "/images/characters/stand-catacomb.webp",
+      "name": "카타콤"
+    },
+    {
+      "image": "/images/characters/stand-cecare.webp",
+      "name": "체사레"
+    },
+    {
+      "image": "/images/characters/stand-chihiro.webp",
+      "name": "치히로"
+    },
+    {
+      "image": "/images/characters/stand-doutau.webp",
+      "name": "두투"
+    },
+    {
+      "image": "/images/characters/stand-jin.webp",
+      "name": "진"
+    }
+  ]
 }
