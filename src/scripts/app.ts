@@ -52,10 +52,14 @@ function boot() {
       const cast: { name: string; src: string; href: string }[] = JSON.parse(stage.dataset.cast || '[]');
       const today = cast.length ? cast[dailyIndex(cast.length)] : null;
       if (today) items.frame = { label: today.name, sub: 'today', href: today.href };
+      // 아크릴 스탠드: 들어올 때마다 랜덤으로 한 장
+      const stands: { src: string; name: string }[] = JSON.parse(stage.dataset.stands || '[]');
+      const stand = stands.length ? stands[Math.floor(Math.random() * stands.length)] : null;
       scene = createShelfScene(stage, {
         items,
         books: JSON.parse(stage.dataset.books || '[]'),
         frame: today?.src,
+        stand: stand?.src,
         onSelect: (key) => {
           switch (key) {
             case 'bgm':

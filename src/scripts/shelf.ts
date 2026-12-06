@@ -26,6 +26,8 @@ export interface ShelfOptions {
   books?: string[];
   /** 액자에 걸 오늘의 캐릭터 썸네일 주소 */
   frame?: string;
+  /** 피규어 자리에 세울 아크릴 스탠드 그림 주소 (없으면 3D 소녀 피규어) */
+  stand?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -484,7 +486,7 @@ function bear() {
 }
 
 /** 작은 피규어 3개 — 캐릭터 목록 (2등신 미니 피규어) */
-function figures() {
+function figures(stand?: string) {
   const o = new THREE.Group();
   const INK = { ink: true };
   const B = 0.06; // 받침 두께
@@ -730,7 +732,7 @@ function figures() {
     }
     return f;
   };
-  o.add(at(fig(0), -0.62, 0, 0.05, 0.25));
+  o.add(stand ? at(acrylicStand(stand), -0.6, 0, 0.0, 0.2) : at(fig(0), -0.62, 0, 0.05, 0.25));
   o.add(at(fig(1), 0.08, 0, -0.05, -0.15));
   o.add(at(fig(2), 0.62, 0, 0.15, -0.4));
   return o;
@@ -1554,6 +1556,208 @@ function pictureFrame(src?: string) {
   return o;
 }
 
+/* ------------------------------------------------------------------ */
+/* 아크릴 스탠드: 올린 그림 → 배경 제거 → 여백 두고 오린 판 + 흑백 점묘    */
+/* ------------------------------------------------------------------ */
+
+/** 그림에서 '캐릭터 부분' 마스크 만들기. 투명 PNG면 알파, 아니면 테두리에서 배경색을 번져가며 지움 */
+function figureMask(d: Uint8ClampedArray, w: number, h: number) {
+  const n = w * h;
+  const m = new Uint8Array(n);
+  let transparent = 0;
+  for (let i = 0; i < n; i++) if (d[i * 4 + 3] < 200) transparent++;
+  if (transparent > n * 0.02) {
+    for (let i = 0; i < n; i++) m[i] = d[i * 4 + 3] >= 128 ? 1 : 0;
+    return m;
+  }
+  // 배경 = 네 귀퉁이 색 평균. 그 색과 비슷한 픽셀을 바깥에서부터 채워 나감
+  const corners = [0, w - 1, (h - 1) * w, n - 1];
+  const bg = [0, 1, 2].map((k) => corners.reduce((a, i) => a + d[i * 4 + k], 0) / 4);
+  const near = (i: number) => {
+    const dr = d[i * 4] - bg[0], dg = d[i * 4 + 1] - bg[1], db = d[i * 4 + 2] - bg[2];
+    return dr * dr + dg * dg + db * db < 42 * 42;
+  };
+  const seen = new Uint8Array(n);
+  const stack: number[] = [];
+  for (let x = 0; x < w; x++) stack.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y++) stack.push(y * w, y * w + w - 1);
+  while (stack.length) {
+    const i = stack.pop()!;
+    if (seen[i] || !near(i)) continue;
+    seen[i] = 1;
+    const x = i % w, y = (i / w) | 0;
+    if (x > 0) stack.push(i - 1);
+    if (x < w - 1) stack.push(i + 1);
+    if (y > 0) stack.push(i - w);
+    if (y < h - 1) stack.push(i + w);
+  }
+  for (let i = 0; i < n; i++) m[i] = seen[i] ? 0 : 1;
+  return m;
+}
+
+/** 원형 팽창 (아크릴 여백) */
+function dilate(m: Uint8Array, w: number, h: number, r: number) {
+  const out = new Uint8Array(w * h);
+  const offs: [number, number][] = [];
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r) offs.push([dx, dy]);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (!m[y * w + x]) continue;
+      for (const [dx, dy] of offs) {
+        const xx = x + dx, yy = y + dy;
+        if (xx >= 0 && yy >= 0 && xx < w && yy < h) out[yy * w + xx] = 1;
+      }
+    }
+  return out;
+}
+
+/** 마스크 바깥 테두리를 따라 도는 점 목록 (Moore 이웃 추적) */
+function traceOutline(m: Uint8Array, w: number, h: number) {
+  const on = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && m[y * w + x] === 1;
+  let s = -1;
+  for (let i = 0; i < w * h; i++) if (m[i]) { s = i; break; }
+  if (s < 0) return [];
+  const D = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+  const sx = s % w, sy = (s / w) | 0;
+  let x = sx, y = sy, dir = 6;
+  const pts: [number, number][] = [[x, y]];
+  for (let guard = 0; guard < w * h * 4; guard++) {
+    let moved = false;
+    const st = (dir + 6) % 8;
+    for (let k = 0; k < 8; k++) {
+      const nd = (st + k) % 8;
+      if (on(x + D[nd][0], y + D[nd][1])) {
+        x += D[nd][0];
+        y += D[nd][1];
+        dir = nd;
+        moved = true;
+        break;
+      }
+    }
+    if (!moved || (x === sx && y === sy)) break;
+    pts.push([x, y]);
+  }
+  return pts;
+}
+
+/** 점 줄이기 (Ramer–Douglas–Peucker) */
+function simplify(pts: [number, number][], eps: number): [number, number][] {
+  if (pts.length < 3) return pts;
+  const [ax, ay] = pts[0], [bx, by] = pts[pts.length - 1];
+  const L = Math.hypot(bx - ax, by - ay) || 1;
+  let far = 0, idx = 0;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const dd = Math.abs((by - ay) * pts[i][0] - (bx - ax) * pts[i][1] + bx * ay - by * ax) / L;
+    if (dd > far) { far = dd; idx = i; }
+  }
+  if (far <= eps) return [pts[0], pts[pts.length - 1]];
+  return [...simplify(pts.slice(0, idx + 1), eps).slice(0, -1), ...simplify(pts.slice(idx), eps)];
+}
+
+/** 아크릴 스탠드 — 그림이 늦게 불러와지므로 판은 나중에 붙고, userData.onLoad 로 알린다 */
+function acrylicStand(src: string, height = 1.12) {
+  const o = new THREE.Group();
+  o.name = 'acrylicStand';
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => {
+    // 작은 해상도로 줄여 처리 (점묘 한 점 = 텍스처 한 픽셀)
+    const IH = 200;
+    const sc = Math.min(IH / img.naturalHeight, 175 / img.naturalWidth);
+    const iw = Math.max(1, Math.round(img.naturalWidth * sc));
+    const ih = Math.max(1, Math.round(img.naturalHeight * sc));
+    const M = 9; // 아크릴 여백(px)
+    const TAB = 12; // 받침에 꽂히는 아래 혀(px)
+    const cw = iw + M * 2;
+    const ch = ih + M * 2 + TAB;
+    const c = document.createElement('canvas');
+    c.width = cw;
+    c.height = ch;
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(img, M, M, iw, ih);
+    const data = ctx.getImageData(0, 0, cw, ch);
+    const d = data.data;
+    // 원본 영역만 따로 마스크 계산 (캔버스 여백은 투명이라 배경 판정에 섞이지 않게)
+    const sub = ctx.getImageData(M, M, iw, ih);
+    const fm = figureMask(sub.data, iw, ih);
+    const n = cw * ch;
+    const fig = new Uint8Array(n);
+    for (let y = 0; y < ih; y++) for (let x = 0; x < iw; x++) fig[(y + M) * cw + x + M] = fm[y * iw + x];
+    // 판 모양: 여백만큼 부풀림 + 아래 가운데 혀
+    const board = dilate(fig, cw, ch, M);
+    let yb = 0, xs = 0, xc = 0;
+    for (let i = 0; i < n; i++) if (fig[i]) { const yy = (i / cw) | 0; if (yy > yb) yb = yy; }
+    for (let x = 0; x < cw; x++) for (let y = Math.max(0, yb - 6); y <= yb; y++) if (fig[y * cw + x]) { xs += x; xc++; }
+    const mid = xc ? xs / xc : cw / 2;
+    const tw = Math.max(18, cw * 0.32);
+    for (let y = Math.max(0, yb - 2); y < ch; y++)
+      for (let x = Math.round(mid - tw / 2); x <= Math.round(mid + tw / 2); x++) if (x >= 0 && x < cw) board[y * cw + x] = 1;
+    const outline = simplify(traceOutline(board, cw, ch), 0.9);
+    if (outline.length < 3) return;
+    const s = height / ch;
+    const shape = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2((x + 0.5 - mid) * s, (ch - y - 0.5) * s)));
+    const T = 0.035;
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false, curveSegments: 1 });
+    geo.translate(0, 0, -T / 2);
+    const plate = part(geo, { threshold: 35 });
+    const BASE_IN = 0.035; // 받침 속에 묻히는 깊이
+    plate.position.y = 0.06 - BASE_IN;
+    // 흑백 점묘 인쇄 (캐릭터 부분만, 나머지는 투명)
+    const g = new Float32Array(n);
+    const vals: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const a = d[i * 4 + 3] / 255;
+      const lum = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+      g[i] = lum * a + 255 * (1 - a);
+      if (fig[i]) vals.push(g[i]);
+    }
+    vals.sort((p, q) => p - q);
+    const lo = vals[Math.floor(vals.length * 0.03)] ?? 0;
+    const hi = vals[Math.floor(vals.length * 0.97)] ?? 255;
+    const k = 255 / Math.max(1, hi - lo);
+    for (let i = 0; i < n; i++) g[i] = Math.min(255, Math.max(0, (g[i] - lo) * k));
+    const push = (x: number, y: number, e: number) => {
+      if (x >= 0 && x < cw && y < ch) g[y * cw + x] += e;
+    };
+    // 캐릭터 테두리는 검은 선으로 (스티커처럼 또렷하게)
+    const edge = (i: number) => {
+      const x = i % cw, y = (i / cw) | 0;
+      return !fig[i - 1] || !fig[i + 1] || !fig[i - cw] || !fig[i + cw] || x === 0 || y === 0;
+    };
+    for (let y = 0; y < ch; y++)
+      for (let x = 0; x < cw; x++) {
+        const i = y * cw + x;
+        const v = g[i] < 128 ? 0 : 255;
+        const e = (g[i] - v) / 8;
+        push(x + 1, y, e); push(x + 2, y, e); push(x - 1, y + 1, e);
+        push(x, y + 1, e); push(x + 1, y + 1, e); push(x, y + 2, e);
+        const inside = fig[i] === 1;
+        const out = inside && edge(i) ? 0 : v;
+        d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = out;
+        d[i * 4 + 3] = inside ? 255 : 0;
+      }
+    ctx.putImageData(data, 0, 0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(cw * s, ch * s), mat);
+    pic.position.set((cw / 2 - mid) * s, plate.position.y + (ch * s) / 2, T / 2 + 0.002);
+    pic.raycast = noRaycast;
+    // 받침: 판 폭에 맞춘 둥근 판
+    const bw = THREE.MathUtils.clamp(cw * s * 0.7, 0.36, 0.62);
+    const base = part(new RoundedBoxGeometry(bw, 0.06, 0.28, 3, 0.025), { outline: true, threshold: 40 });
+    base.position.y = 0.03;
+    const slot = box(tw * s + 0.03, 0.004, T + 0.02, 0, 0.061, 0, { ink: true, cast: false });
+    o.add(base, slot, plate, pic);
+    o.userData.onLoad?.([base, plate]);
+  };
+  img.src = src;
+  return o;
+}
+
 function candle() {
   const o = new THREE.Group();
   const c = cyl(0.13, 0.13, 0.42, 24);
@@ -1704,7 +1908,7 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   mag.scale.setScalar(1.25);
   mag.userData.closeEl = 0.85;
   addItem(at(chargerAndPhone(), -0.2, top(2), -0.1, -0.35));
-  addItem(at(figures(), 1.7, top(2), 0.2, -0.1), 'characters');
+  addItem(at(figures(opts.stand), 1.7, top(2), 0.2, -0.1), 'characters');
   addItem(at(standingBooks(5, 11, 'left'), 2.9, top(2), -0.4));
   // 매달린 박스의 바닥(보조 선반) 위
   addItem(at(filmCamera(), 1.45, 8.75 + 0.09, 0.1, -0.25), 'gallery');
@@ -1856,6 +2060,9 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
   world.traverse((c) => {
     if ((c as THREE.Mesh).isMesh && c.userData.isPart) pickables.push(c);
   });
+  // 아크릴 스탠드 판은 그림을 불러온 뒤에 생기므로 그때 클릭 대상에 추가
+  const standObj = world.getObjectByName('acrylicStand');
+  if (standObj) standObj.userData.onLoad = (ms: THREE.Object3D[]) => pickables.push(...ms);
   const itemOf = (o: THREE.Object3D | null): THREE.Group | null => {
     while (o) {
       if (o.userData.board) return o as THREE.Group;

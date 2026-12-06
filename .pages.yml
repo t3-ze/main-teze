@@ -151,6 +151,23 @@ content:
           - { name: file, label: 음악 파일, type: file, options: { media: audio } }
           - { name: url, label: 외부 주소 (유튜브 링크 또는 mp3 주소), type: string }
 
+  # 5-1. 아크릴 스탠드 (선반 피규어 자리, 들어올 때마다 랜덤으로 한 장)
+  - name: stands
+    label: 아크릴 스탠드
+    icon: Image01
+    type: file
+    path: src/data/stands.json
+    fields:
+      - name: stands
+        label: 스탠드 그림
+        description: 배경이 투명한 PNG가 가장 깔끔해요 (흰 배경도 OK). 들어올 때마다 이 중 하나가 랜덤으로 서요
+        type: object
+        list:
+          collapsible: { collapsed: true, summary: '{index}. {name}' }
+        fields:
+          - { name: image, label: 그림, type: image, required: true }
+          - { name: name, label: 이름 (마우스 올리면 보임), type: string }
+
   # 6. 글꼴
   - name: fonts
     label: 글꼴

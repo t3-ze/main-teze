@@ -5,6 +5,7 @@ import { BOARDS, type BoardKey } from '../lib/boards';
 import { url } from '../lib/url';
 import bgm from '../data/bgm.json';
 import fontSettings from '../data/fonts.json';
+import standData from '../data/stands.json';
 import { resolveFonts } from '../lib/fonts';
 import { getPosts, getCharacters } from '../lib/data';
 
@@ -37,6 +38,10 @@ books.forEach((b, i) => Object.assign(items, { [`book-${i}`]: { label: b.title, 
 const cast = (await getCharacters())
   .filter((c) => c.data.thumbnail)
   .map((c) => ({ name: c.data.name, src: url(c.data.thumbnail!), href: url(`/characters/${c.id}`) }));
+// 피규어 자리 아크릴 스탠드 후보 (랜덤 선택은 브라우저에서)
+const stands = ((standData.stands ?? []) as { image?: string; name?: string }[])
+  .filter((t) => t.image)
+  .map((t) => ({ src: url(t.image!), name: t.name || '' }));
 type Track = { title?: string; artist?: string; file?: string; url?: string };
 const tracks = ((bgm.tracks ?? []) as Track[])
   .map((t) => ({ title: t.title || '제목 없음', artist: t.artist || '', src: t.file ? url(t.file) : t.url || '' }))
@@ -58,7 +63,7 @@ const tracks = ((bgm.tracks ?? []) as Track[])
     <ClientRouter fallback="swap" />
   </head>
   <body>
-    <div id="stage" transition:persist="stage" data-items={JSON.stringify(items)} data-books={JSON.stringify(books.map((b) => b.title))} data-cast={JSON.stringify(cast)} data-tracks={JSON.stringify(tracks)} data-shuffle={bgm.shuffle ? '1' : ''} data-autoplay={(bgm as { autoplay?: boolean }).autoplay === false ? '' : '1'}></div>
+    <div id="stage" transition:persist="stage" data-items={JSON.stringify(items)} data-books={JSON.stringify(books.map((b) => b.title))} data-cast={JSON.stringify(cast)} data-stands={JSON.stringify(stands)} data-tracks={JSON.stringify(tracks)} data-shuffle={bgm.shuffle ? '1' : ''} data-autoplay={(bgm as { autoplay?: boolean }).autoplay === false ? '' : '1'}></div>
     <div id="shelf-overlay" transition:persist="shelf-overlay"></div>
 
 
