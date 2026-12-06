@@ -490,71 +490,211 @@ function figures() {
   const B = 0.06; // 받침 두께
   const fig = (kind: number) => {
     const f = new THREE.Group();
-    const base = cyl(0.2, 0.22, B, 24);
-    base.position.y = B / 2;
-    f.add(base);
+    const Z = V(0, 0, 1);
+    /** 머리 구면 위에 붙는 납작한 조각 (중심 c, 반지름 R 머리 기준) */
+    const stick = (m: THREE.Object3D, c: THREE.Vector3, R: number, a: number, p: number, k = 1) => {
+      const n = onHead(1, a, p).normalize();
+      m.position.copy(c).add(n.clone().multiplyScalar(R * k));
+      m.quaternion.setFromUnitVectors(Z, n);
+      return m;
+    };
     if (kind === 0) {
-      // 양갈래 똥머리 소녀 + 원피스
-      for (const s of [-1, 1]) {
-        const lg = capsule(0.035, 0.08);
-        lg.position.set(s * 0.05, B + 0.075, 0);
-        const arm = capsule(0.032, 0.09);
-        arm.position.set(s * 0.1, 0.45, 0.01);
-        arm.rotation.z = s * 0.45;
-        f.add(lg, arm);
+      // ── 트윈테일 소녀: 별 받침, 세일러복, 한쪽 윙크, 하트 지팡이 ──
+      const star = new THREE.Shape();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 ? 0.12 : 0.25;
+        const t = Math.PI / 2 + (i * Math.PI) / 5;
+        if (i) star.lineTo(Math.cos(t) * r, Math.sin(t) * r);
+        else star.moveTo(Math.cos(t) * r, Math.sin(t) * r);
       }
-      const dress = cyl(0.07, 0.17, 0.26, 24);
-      dress.position.y = 0.19 + 0.13;
-      const torso = cyl(0.065, 0.075, 0.12, 16);
-      torso.position.y = 0.5;
-      const R = 0.22;
-      const HY = 0.77;
+      const sg = new THREE.ExtrudeGeometry(star, { depth: B, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 });
+      sg.rotateX(-Math.PI / 2);
+      f.add(part(sg, { outline: true, threshold: 30 }));
+      const FY = B + 0.012;
+      // 다리: 왼다리로 서고 오른다리는 뒤로 접음 + 줄무늬 양말
+      const legL = capsule(0.028, 0.1);
+      legL.position.set(-0.035, FY + 0.08, 0);
+      const shoeL = sphere(0.04);
+      shoeL.scale.set(0.9, 0.6, 1.3);
+      shoeL.position.set(-0.035, FY + 0.02, 0.015);
+      const legR = new THREE.Group();
+      const thigh = capsule(0.028, 0.06);
+      thigh.position.y = -0.045;
+      const shin = capsule(0.028, 0.07);
+      shin.position.set(0, -0.1, -0.06);
+      shin.rotation.x = 1.25;
+      const shoeR = sphere(0.04);
+      shoeR.scale.set(0.9, 0.6, 1.3);
+      shoeR.position.set(0, -0.11, -0.13);
+      shoeR.rotation.x = 1.25;
+      legR.add(thigh, shin, shoeR);
+      legR.position.set(0.04, FY + 0.2, 0);
+      // 주름치마 (면이 적어 주름 선이 생김) + 상의
+      const skirt = cyl(0.075, 0.16, 0.11, 14);
+      skirt.position.y = FY + 0.205;
+      const top = cyl(0.068, 0.09, 0.17, 20);
+      top.position.y = FY + 0.34;
+      // 세일러 깃(까만 넓은 띠) + 가슴 리본
+      const collar = cyl(0.09, 0.112, 0.035, 20, INK);
+      collar.position.y = FY + 0.4;
+      const bowG = new THREE.Group();
+      for (const s of [-1, 1]) {
+        const w = sphere(0.035);
+        w.scale.set(1.4, 0.85, 0.45);
+        w.position.x = s * 0.04;
+        w.rotation.z = s * 0.3;
+        bowG.add(w);
+      }
+      const kn = sphere(0.02);
+      kn.position.z = 0.01;
+      bowG.add(kn);
+      bowG.position.set(0, FY + 0.375, 0.085);
+      // 팔: 왼팔은 옆으로 쭉, 오른팔은 위로 들어 하트 지팡이
+      const armL = capsule(0.03, 0.11);
+      armL.position.set(-0.14, FY + 0.39, 0.02);
+      armL.rotation.z = 1.15;
+      const armR = capsule(0.03, 0.1);
+      armR.position.set(0.12, FY + 0.44, 0.02);
+      armR.rotation.z = -0.75;
+      const hand = V(0.165, FY + 0.49, 0.03);
+      const wand = rod(hand, V(0.33, FY + 0.63, 0.04), 0.008, INK);
+      const heart = new THREE.Shape();
+      heart.moveTo(0, -0.05);
+      heart.bezierCurveTo(-0.06, -0.01, -0.05, 0.04, 0, 0.02);
+      heart.bezierCurveTo(0.05, 0.04, 0.06, -0.01, 0, -0.05);
+      const hg = new THREE.ExtrudeGeometry(heart, { depth: 0.02, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2 });
+      hg.translate(0, 0, -0.01);
+      const hm = part(hg, { outline: true, threshold: 40 });
+      hm.position.set(0.35, FY + 0.655, 0.04);
+      hm.rotation.z = -0.5;
+
+      // 머리
+      const R = 0.24;
+      const HC = V(0, FY + 0.67, 0);
       const head = part(new THREE.SphereGeometry(R, 48, 32), { outline: true });
-      head.position.y = HY;
-      const face = cuteFace(R, { eye: 0.15, gap: 0.36, p: -0.1 });
-      face.position.y = HY;
-      // 앞머리 덮개 + 양쪽 똥머리
-      const hair = part(new THREE.SphereGeometry(0.235, 48, 32), { ink: true, outline: true });
-      hair.scale.set(1.04, 0.92, 1);
-      hair.position.set(0, HY + 0.05, -0.03);
-      f.add(dress, torso, head, face, hair);
-      for (const s of [-1, 1]) {
-        const bun = sphere(0.085, INK);
-        bun.position.set(s * 0.2, HY + 0.14, -0.04);
-        f.add(bun);
+      head.scale.set(1.04, 0.98, 1);
+      head.position.copy(HC);
+      // 뒷머리(금발 = 흰색)
+      const back = part(new THREE.SphereGeometry(R * 1.06, 48, 32), { outline: true, cast: false });
+      back.scale.set(1.04, 1, 1);
+      back.position.set(0, HC.y + 0.025, -0.035);
+      // 앞머리: 이마에 붙은 납작한 덩어리 → 얼굴 위 외곽선이 생김
+      const bangs: THREE.Object3D[] = [];
+      for (const [a, p, w] of [[-0.4, 0.58, 0.9], [-0.12, 0.66, 1], [0.18, 0.64, 1], [0.46, 0.55, 0.85], [-0.72, 0.34, 0.7], [0.76, 0.32, 0.7]]) {
+        const b = part(new THREE.SphereGeometry(0.085, 24, 16), { outline: true, edges: false, cast: false });
+        b.scale.set(w, 1.2, 0.4);
+        bangs.push(stick(b, HC, R, a, p, 0.98));
       }
+      // 앞머리 핀(리본 2개)
+      for (const [a, p] of [[0.6, 0.78], [0.8, 0.6]]) {
+        const pin = new THREE.Group();
+        for (const s of [-1, 1]) {
+          const w = part(new THREE.SphereGeometry(0.03, 16, 10), { ink: true, edges: false });
+          w.scale.set(1.3, 0.85, 0.5);
+          w.position.x = s * 0.03;
+          pin.add(w);
+        }
+        bangs.push(stick(pin, HC, R * 1.06, a, p, 1.02));
+      }
+      // 얼굴: 왼눈은 큰 동그란 눈, 오른눈은 윙크, 작은 o 입
+      const eyeN = onHead(1, -0.36, -0.2).normalize();
+      const eyeW = part(new THREE.SphereGeometry(0.05, 20, 14), { edges: false, cast: false });
+      eyeW.scale.set(0.95, 1.15, 0.35);
+      stick(eyeW, HC, R, -0.36, -0.2, 1.0);
+      const pupil = part(new THREE.SphereGeometry(0.036, 20, 14), { ink: true, edges: false, cast: false });
+      pupil.scale.set(0.95, 1.15, 0.35);
+      stick(pupil, HC, R, -0.37, -0.21, 1.05);
+      const shine = part(new THREE.SphereGeometry(0.012, 12, 8), { edges: false, cast: false });
+      stick(shine, HC, R, -0.41, -0.15, 1.1);
+      // 흰자 테두리 링
+      const ring = part(new THREE.TorusGeometry(0.05, 0.006, 6, 28), { ink: true, edges: false, cast: false });
+      ring.scale.set(0.95, 1.15, 1);
+      ring.position.copy(HC).add(eyeN.clone().multiplyScalar(R * 1.005));
+      ring.quaternion.setFromUnitVectors(Z, eyeN);
+      const wink = new THREE.CatmullRomCurve3([
+        HC.clone().add(onHead(R, 0.25, -0.18, 1.006)),
+        HC.clone().add(onHead(R, 0.36, -0.23, 1.006)),
+        HC.clone().add(onHead(R, 0.47, -0.18, 1.006)),
+      ]);
+      const winkM = part(new THREE.TubeGeometry(wink, 16, 0.007, 6, false), { ink: true, edges: false, cast: false });
+      const mouth = part(new THREE.SphereGeometry(0.016, 14, 10), { ink: true, edges: false, cast: false });
+      mouth.scale.set(0.8, 1.1, 0.4);
+      stick(mouth, HC, R, 0.02, -0.46, 1.0);
+      // 양갈래: 정수리 양옆에서 위로 솟았다가 구불구불 받침까지 (까만 줄기 + 흰 줄기)
+      const tails: THREE.Object3D[] = [];
+      for (const s of [-1, 1]) {
+        const ax = s * 0.17, ay = HC.y + 0.2;
+        for (const [ink, ph, zz] of [[true, 0, -0.07], [false, 1, -0.11]] as [boolean, number, number][]) {
+          const pts: THREE.Vector3[] = [V(ax, ay, -0.06)];
+          pts.push(V(s * (0.25 + ph * 0.03), ay + 0.13, zz));
+          pts.push(V(s * (0.34 + ph * 0.02), ay + 0.05, zz));
+          const N = 6;
+          for (let i = 1; i <= N; i++) {
+            const y = ay - (i / N) * (ay - FY - 0.08);
+            const wob = Math.sin(i * 1.7 + ph * 1.6) * 0.05;
+            pts.push(V(s * (0.33 + wob + ph * 0.02), y, zz + Math.cos(i * 1.3 + ph) * 0.02));
+          }
+          tails.push(tube(pts, 0.022, ink ? INK : {}));
+        }
+        const tie = sphere(0.035, INK);
+        tie.position.set(ax, ay, -0.06);
+        tails.push(tie);
+      }
+      f.add(legL, shoeL, legR, skirt, top, collar, bowG, armL, armR, wand, hm, head, back, ...bangs, eyeW, pupil, shine, ring, winkM, mouth, ...tails);
     } else if (kind === 1) {
-      // 까만 고양이 옷 입은 아이: 까만 후드 + 흰 얼굴
-      const body = capsule(0.11, 0.1, INK);
-      body.position.y = B + 0.11 + 0.05;
+      // ── 시무룩한 펭귄 인형: 까만 몸, 흰 배, 큰 부리, 반쯤 감은 눈, 머리 긁는 날개 ──
+      const body = sphere(0.25, INK);
+      body.scale.set(1.12, 0.92, 0.95);
+      body.position.set(0, 0.22, 0);
+      const R = 0.22;
+      const HC = V(0.01, 0.47, 0.02);
+      const head = part(new THREE.SphereGeometry(R, 40, 28), { ink: true, outline: true });
+      head.scale.set(1.1, 0.95, 1);
+      head.position.copy(HC);
+      const belly = sphere(0.2);
+      belly.scale.set(1.05, 0.88, 0.5);
+      belly.position.set(0.02, 0.19, 0.17);
+      // 앞으로 뻗은 발 (주황 → 흰색)
+      const feet: THREE.Object3D[] = [];
       for (const s of [-1, 1]) {
-        const foot = sphere(0.05, INK);
-        foot.scale.set(1, 0.7, 1.3);
-        foot.position.set(s * 0.06, B + 0.03, 0.05);
-        const arm = capsule(0.035, 0.07, INK);
-        arm.position.set(s * 0.12, 0.3, 0.03);
-        arm.rotation.z = s * 0.5;
-        f.add(foot, arm);
+        const ft = sphere(0.085);
+        ft.scale.set(1.05, 0.65, 1.45);
+        ft.position.set(s * 0.17, 0.05, 0.22);
+        ft.rotation.y = -s * 0.35;
+        feet.push(ft);
       }
-      const R = 0.2;
-      const HY = 0.55;
-      const head = part(new THREE.SphereGeometry(R, 48, 32), { outline: true });
-      head.position.y = HY;
-      const face = cuteFace(R, { eye: 0.16, gap: 0.34, p: -0.08 });
-      face.position.y = HY;
-      const hood = part(new THREE.SphereGeometry(0.22, 48, 32), { ink: true, outline: true });
-      hood.scale.set(1.04, 1, 1);
-      hood.position.set(0, HY + 0.025, -0.04);
-      f.add(body, head, face, hood);
-      for (const s of [-1, 1]) {
-        const ear = cyl(0, 0.075, 0.14, 12, INK);
-        ear.position.set(s * 0.13, HY + 0.19, -0.03);
-        ear.rotation.z = -s * 0.4;
-        f.add(ear);
+      // 부리: 두툼한 입술 모양 + 가운데 선
+      const beak = sphere(0.085);
+      beak.scale.set(1.3, 0.75, 0.95);
+      beak.position.set(HC.x + 0.04, HC.y - 0.05, HC.z + 0.2);
+      const lip = new THREE.CatmullRomCurve3([
+        V(HC.x - 0.05, HC.y - 0.055, HC.z + 0.265),
+        V(HC.x + 0.04, HC.y - 0.045, HC.z + 0.285),
+        V(HC.x + 0.13, HC.y - 0.055, HC.z + 0.255),
+      ]);
+      const lipM = part(new THREE.TubeGeometry(lip, 12, 0.006, 6, false), { ink: true, edges: false, cast: false });
+      // 반쯤 감은 눈: 납작한 흰 타원 + 옆을 흘겨보는 까만 눈동자
+      const eyes: THREE.Object3D[] = [];
+      for (const [a, tilt] of [[-0.42, -0.2], [0.5, 0.2]]) {
+        const w = part(new THREE.SphereGeometry(0.05, 20, 12), { edges: false, cast: false });
+        w.scale.set(1.25, 0.6, 0.3);
+        stick(w, HC, R, a, 0.12, 1.06);
+        w.rotateZ(tilt);
+        const pu = part(new THREE.SphereGeometry(0.022, 14, 10), { ink: true, edges: false, cast: false });
+        pu.scale.set(0.9, 1, 0.4);
+        stick(pu, HC, R, a + 0.1, 0.11, 1.09);
+        eyes.push(w, pu);
       }
-      const tail = tube([V(0, 0.15, -0.1), V(0.08, 0.2, -0.2), V(0.12, 0.33, -0.2), V(0.08, 0.42, -0.16)], 0.025, INK);
-      f.add(tail);
+      // 왼쪽 날개는 머리를 긁적, 오른쪽은 아래로
+      const wingL = tube([V(-0.24, 0.25, 0.02), V(-0.36, 0.38, 0.04), V(-0.32, 0.53, 0.06), V(-0.2, 0.58, 0.08)], 0.055, INK);
+      const wingR = capsule(0.05, 0.1, INK);
+      wingR.position.set(0.27, 0.22, 0.04);
+      wingR.rotation.z = 0.45;
+      f.add(body, head, belly, ...feet, beak, lipM, ...eyes, wingL, wingR);
     } else {
+      const base = cyl(0.2, 0.22, B, 24);
+      base.position.y = B / 2;
+      f.add(base);
       // 동글 로봇: 둥근 네모 머리 + 까만 화면 얼굴
       const rb = (w: number, h: number, d: number, r: number, x: number, y: number, z: number, opt: PartOpts = {}) => {
         const m = part(new RoundedBoxGeometry(w, h, d, 4, r), { outline: true, threshold: 40, ...opt });
@@ -590,9 +730,9 @@ function figures() {
     }
     return f;
   };
-  o.add(at(fig(0), -0.55, 0, 0.05, 0.3));
-  o.add(at(fig(1), 0, 0, -0.1, -0.1));
-  o.add(at(fig(2), 0.52, 0, 0.12, -0.4));
+  o.add(at(fig(0), -0.62, 0, 0.05, 0.25));
+  o.add(at(fig(1), 0.08, 0, -0.05, -0.15));
+  o.add(at(fig(2), 0.62, 0, 0.15, -0.4));
   return o;
 }
 
