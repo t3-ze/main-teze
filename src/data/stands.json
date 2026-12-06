@@ -19,6 +19,34 @@
     {
       "image": "/images/characters/stand-jin.webp",
       "name": "진"
+    },
+    {
+      "image": "/images/characters/stand-kenki.webp",
+      "name": "켄키"
+    },
+    {
+      "image": "/images/characters/stand-mukade.webp",
+      "name": "지네"
+    },
+    {
+      "image": "/images/characters/stand-orochi1.webp",
+      "name": "야마타노오로치"
+    },
+    {
+      "image": "/images/characters/stand-orochi2.webp",
+      "name": "이부키다이묘진"
+    },
+    {
+      "image": "/images/characters/stand-peregrina.webp",
+      "name": "페레그리나"
+    },
+    {
+      "image": "/images/characters/stand-sato.webp",
+      "name": "사토"
+    },
+    {
+      "image": "/images/characters/stand-yu-001.webp",
+      "name": "YU-001"
     }
   ]
 }
