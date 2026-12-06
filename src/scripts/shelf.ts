@@ -1629,10 +1629,19 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
       tag.classList.add('on');
       tagSvg.classList.add('on');
     } else {
-      tag.classList.remove('on');
+      tag.classList.remove('on', 'tap');
       tagSvg.classList.remove('on');
     }
   };
+
+  // 터치로 띄운 이름표는 눌러도 열린다
+  tag.addEventListener('click', () => {
+    const obj = hovered;
+    if (!obj || active || !tag.classList.contains('tap')) return;
+    playClick('click');
+    setHover(null);
+    opts.onSelect(keyOf(obj));
+  });
 
   const box3 = new THREE.Box3();
   const corner = new THREE.Vector3();
@@ -1756,8 +1765,9 @@ export function createShelfScene(container: HTMLElement, opts: ShelfOptions) {
       return;
     }
     if (e.pointerType !== 'mouse' && hovered !== obj) {
-      // 터치: 첫 탭은 이름표, 두 번째 탭에 열기
+      // 터치: 첫 탭은 이름표, 두 번째 탭(또는 이름표 탭)에 열기
       setHover(obj);
+      tag.classList.toggle('tap', !!hovered);
       return;
     }
     if (e.pointerType === 'mouse') setHover(null);

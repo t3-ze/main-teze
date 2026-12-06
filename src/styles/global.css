@@ -7,7 +7,7 @@
   --sans: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
   --panel-w: min(420px, 40vw);
 }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); }
 body { font: var(--fs, 14px)/1.7 var(--sans); -webkit-font-smoothing: antialiased; overflow: hidden; }
 a { color: inherit; }
@@ -15,7 +15,7 @@ img { max-width: 100%; display: block; }
 ::selection { background: var(--ink); color: var(--paper); }
 
 /* ---------- 고정 UI ---------- */
-#stage { position: fixed; inset: 0; touch-action: none; }
+#stage { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #stage canvas { display: block; width: 100%; height: 100%; }
 
 /* 연결선 이름표 */
@@ -39,6 +39,7 @@ img { max-width: 100%; display: block; }
 .shelf-tag small { font: 11px/1 var(--mono); color: var(--mute); margin-left: auto; }
 .shelf-tag small::after { content: ' →'; }
 .shelf-tag.on { opacity: 1; transition: opacity .1s .14s; }
+.shelf-tag.on.tap { pointer-events: auto; cursor: var(--cur-paw); }
 
 /* ---------- 게시판 창 ---------- */
 .panel {
